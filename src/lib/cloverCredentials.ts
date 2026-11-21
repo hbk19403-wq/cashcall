@@ -5,7 +5,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const CLOVER_MERCHANT_ID_RE = /^[A-Z0-9]{13}$/i;
 
 const WHERE_TO_FIND =
-  "The Merchant ID is the 13-character code in your Clover dashboard web address, right after /m/.";
+  "The Merchant ID is the 13-character code in the web address of your Clover Settings page, after mid= (open the gear icon, then View all settings).";
 
 /**
  * Returns an operator-facing error message when the credentials cannot be a

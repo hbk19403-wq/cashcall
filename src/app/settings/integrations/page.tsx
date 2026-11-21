@@ -560,7 +560,7 @@ function IntegrationsContent() {
                                 </div>
                               </div>
                               <p className="text-[10px] text-gray-400">
-                                Merchant ID: the 13-character code in your Clover dashboard web address, after /m/ (not your processing MID). API token: Account & Setup → API Tokens.
+                                Merchant ID: open Clover Settings (gear icon → View all settings) and copy the 13-character code after mid= in the web address (not your processing MID). API token: Settings → API tokens.
                               </p>
                               <div className="flex gap-2">
                                 <button onClick={() => saveCloverManual(loc.id)}
