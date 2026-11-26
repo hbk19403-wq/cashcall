@@ -168,7 +168,7 @@ export default function OnboardingPage() {
               <span className="text-3xl">⚡</span>
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-white">Setting up your vault…</h1>
+              <h1 className="text-2xl font-bold text-white">Setting up your account…</h1>
               <p className="text-gray-400 text-sm mt-2">Creating your CashCall account — just a moment.</p>
             </div>
             <div className="flex justify-center gap-1.5">
@@ -531,7 +531,7 @@ export default function OnboardingPage() {
               <div className="text-xs text-gray-500 uppercase tracking-wider mb-1">Your setup checklist</div>
               {[
                 { done: true,  label: "Restaurant created" },
-                { done: true,  label: "Encryption vault active" },
+                { done: true,  label: "Account secured" },
                 { done: !!(whatsappNumber || digestEmail), label: "Morning digest configured" },
                 { done: false, label: "Upload your first invoice", link: "/invoices/upload" },
                 { done: false, label: "Connect your POS",         link: "/settings/integrations" },

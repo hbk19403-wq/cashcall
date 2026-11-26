@@ -75,7 +75,7 @@ const SECTIONS = [
     steps: [
       { n: "→", heading: "Upload documents", body: "Go to Location → Documents. Upload any file: invoices, contracts, health inspection reports, vendor agreements, insurance certificates. Supported formats: PDF, JPG, PNG, XLSX, DOCX." },
       { n: "→", heading: "Duplicate detection", body: "CashCall automatically detects duplicate invoices using file hash comparison. If you try to upload a document you've already stored, you'll see a warning before it saves — preventing accidental double-processing." },
-      { n: "→", heading: "Security", body: "All documents are encrypted with AES-256 before storage. Only your account can access them. CashCall's zero-knowledge architecture means even our team cannot view your documents." },
+      { n: "→", heading: "Security", body: "Documents are stored in a private bucket, encrypted at rest and in transit. Access is limited to your account by database and storage rules." },
     ],
   },
   {
@@ -203,7 +203,7 @@ function Footer() {
         <span className="font-bold" style={{ color: BRAND }}>⚡ CashCall</span>
         <span>Restaurant Financial OS</span>
       </div>
-      <p className="text-gray-600">AES-256 encrypted · Zero-knowledge architecture · Built for serious operators</p>
+      <p className="text-gray-600">Encrypted in transit and at rest · Built for serious operators</p>
       <div className="flex justify-center gap-6 mt-4 flex-wrap">
         <Link href="/about" className="hover:text-white transition-colors">About</Link>
         <Link href="/press" className="hover:text-white transition-colors">Press</Link>

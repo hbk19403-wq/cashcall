@@ -138,7 +138,7 @@ function formatDigestEmail(data: LocationDigest): { subject: string; html: strin
     <!-- Footer -->
     <div style="text-align:center;border-top:1px solid rgba(255,255,255,0.06);padding-top:16px;">
       <p style="color:#374151;font-size:11px;margin:0 0 4px;">⚡ CashCall · Restaurant Financial OS</p>
-      <p style="color:#374151;font-size:11px;margin:0;">AES-256 encrypted · <a href="https://cashcall.io/settings/notifications" style="color:#4b5563;">Unsubscribe</a></p>
+      <p style="color:#374151;font-size:11px;margin:0;">Encrypted in transit and at rest · <a href="https://cashcall.io/settings/notifications" style="color:#4b5563;">Unsubscribe</a></p>
     </div>
   </div>
 </body>

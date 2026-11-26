@@ -106,7 +106,7 @@ export default function AboutPage() {
             {[
               { icon: "📱", v: "The phone is the terminal", d: "Restaurant operators don't sit at desks. The daily digest — on WhatsApp, before the first coffee — is more valuable than any dashboard that requires a login." },
               { icon: "🚫", v: "Zero manual entry is non-negotiable", d: "A tool that requires manual data entry is a tool that gets abandoned at month-end crunch. CashCall runs automatically or it doesn't run." },
-              { icon: "🔐", v: "Data stays yours", d: "Your financial data is yours. AES-256 encryption, zero-knowledge architecture. We never sell, share, or aggregate your numbers without your explicit consent." },
+              { icon: "🔐", v: "Data stays yours", d: "Your financial data is yours. Encrypted in transit and at rest, isolated per account. We never sell, share, or aggregate your numbers without your explicit consent." },
               { icon: "🎯", v: "Operators over everything", d: "Every feature decision starts with one question: does this help the person on the line at 6pm on a Friday? If not, it doesn't ship." },
               { icon: "⚡", v: "Speed is a feature", d: "A slow tool is no tool. Prime cost in 10 seconds. Invoice OCR in under 60 seconds. Daily digest by 7am. Operators are always mid-service — we design for that." },
               { icon: "🌐", v: "Independence through data", d: "Independents get beaten on purchasing, financing, and benchmarking by chains with scale. CashCall's network gives them collective power they've never had before." },
@@ -173,7 +173,7 @@ export default function AboutPage() {
             {[
               { n: "< 60s", l: "Invoice OCR time" },
               { n: "Daily", l: "P&L digest to phone" },
-              { n: "AES-256", l: "Encryption standard" },
+              { n: "AES-256", l: "Encryption at rest" },
               { n: "100%", l: "Independent restaurants" },
             ].map((s) => (
               <div key={s.l} className="rounded-2xl p-5 text-center border border-slate-800 bg-slate-900">
@@ -223,7 +223,7 @@ function AboutFooter() {
         <span className="font-bold" style={{ color: BRAND }}>⚡ CashCall</span>
         <span>Restaurant Financial OS</span>
       </div>
-      <p className="text-slate-700 mb-4">AES-256 encrypted · Zero-knowledge architecture · Built for serious operators</p>
+      <p className="text-slate-700 mb-4">Encrypted in transit and at rest · Built for serious operators</p>
       <div className="flex justify-center gap-6 flex-wrap">
         <Link href="/" className="hover:text-white transition-colors">Home</Link>
         <Link href="/press" className="hover:text-white transition-colors">Press</Link>

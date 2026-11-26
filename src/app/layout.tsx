@@ -20,7 +20,7 @@ const spaceGrotesk = Space_Grotesk({
 
 const SITE_TITLE = "CashCall — Restaurant Financial Command Center";
 const SITE_DESCRIPTION =
-  "Prime cost automation, AI invoice intelligence, zero-knowledge encryption. The financial OS for serious restaurant operators.";
+  "Prime cost automation, AI invoice intelligence, QuickBooks-ready numbers. The financial OS for serious restaurant operators.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://cashcall.io"),

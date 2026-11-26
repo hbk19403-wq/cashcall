@@ -28,7 +28,7 @@ const RELEASES = [
     date: "July 2026",
     tag: "Company News",
     headline: "CashCall Launches Enterprise-Grade Document Vault for Restaurant Operators",
-    body: "CashCall's new Document Vault gives restaurant operators a secure, searchable home for every invoice, contract, health inspection report, and vendor agreement — all encrypted at rest with AES-256 and zero-knowledge architecture. Duplicate invoice detection prevents double-processing with automatic hash comparison on upload.",
+    body: "CashCall's new Document Vault gives restaurant operators a secure, searchable home for every invoice, contract, health inspection report, and vendor agreement — all encrypted at rest and in transit, with access limited to your account. Duplicate invoice detection prevents double-processing with automatic hash comparison on upload.",
     quote: { text: "The average independent restaurant operator has their financial documents scattered across email inboxes, WhatsApp threads, and file cabinet folders. We wanted to fix that entirely.", author: "HBK, Founder & CEO, CashCall" },
   },
   {
@@ -118,7 +118,7 @@ export default function PressPage() {
               ["Product focus", "Independent & small-group restaurant operators"],
               ["Core product", "Restaurant financial OS — prime cost, food cost, payroll, POS integration"],
               ["Key differentiator", "AI invoice OCR + real-time vendor price benchmarking"],
-              ["Data security", "AES-256 encryption, zero-knowledge architecture"],
+              ["Data security", "Encrypted in transit and at rest; per-account isolation"],
               ["Supported providers", "Clover, Toast, Square, ADP, QuickBooks, Gusto, Paychex"],
               ["Contact", "press@cashcall.io"],
             ].map(([k, v]) => (
@@ -143,7 +143,7 @@ function Footer() {
         <span className="font-bold" style={{ color: BRAND }}>⚡ CashCall</span>
         <span>Restaurant Financial OS</span>
       </div>
-      <p className="text-gray-600">AES-256 encrypted · Zero-knowledge architecture · Built for serious operators</p>
+      <p className="text-gray-600">Encrypted in transit and at rest · Built for serious operators</p>
       <div className="flex justify-center gap-6 mt-4 flex-wrap">
         <Link href="/about" className="hover:text-white transition-colors">About</Link>
         <Link href="/press" className="hover:text-white transition-colors">Press</Link>

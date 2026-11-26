@@ -51,13 +51,6 @@ export default async function CashCallHeader({ username, role }: { username: str
 
         <div className="flex-1" />
 
-        {/* Vault status */}
-        <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs"
-          style={{ background: "rgba(129,140,248,0.1)", border: "1px solid rgba(129,140,248,0.2)", color: "#818cf8" }}>
-          <span>🔐</span>
-          <span className="font-medium">Vault Active</span>
-        </div>
-
         {/* User info */}
         <div className="flex items-center gap-3">
           <div className="text-right hidden sm:block">

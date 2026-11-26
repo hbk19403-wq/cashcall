@@ -38,32 +38,19 @@ export default function SecurityPage() {
           </p>
         </div>
 
-        {/* Zero-knowledge encryption */}
-        <Section title="Zero-knowledge encryption">
+        {/* Account isolation */}
+        <Section title="Account isolation">
           <p className="text-gray-400 text-sm leading-relaxed mb-4">
-            Every piece of financial data — invoices, payroll, sales, food costs — is encrypted with a 256-bit AES key
-            before it leaves your browser. That key is generated on your device and never transmitted to our servers.
+            Each account's data is separated from every other account in the database using Postgres Row Level
+            Security. The rule is enforced by the database itself on every read and write, in addition to checks in
+            our application code.
           </p>
-          <Fact icon="🔑" title="We never see your key"
-            body="Your encryption key is generated in your browser using the Web Crypto API. It never travels over the network. Even our engineers cannot read your data." />
-          <Fact icon="🏛" title="Government subpoenas get encrypted gibberish"
-            body="If a court ordered us to hand over your data, we would hand over encrypted ciphertext. Without your key it is mathematically unreadable." />
-          <Fact icon="✓" title="AES-256-GCM"
-            body="The same encryption standard used by the US Department of Defense, major banks, and Signal. Breaking it with today's hardware would take longer than the age of the universe." />
-        </Section>
-
-        {/* Database isolation */}
-        <Section title="Database-level account isolation">
-          <p className="text-gray-400 text-sm leading-relaxed mb-4">
-            Even beyond encryption, your raw data is isolated from every other account at the database row level using
-            Postgres Row Level Security (RLS). This is enforced by the database engine itself — not just application code.
-          </p>
-          <Fact icon="🛡" title="Row Level Security on every table"
-            body="Every query your browser makes is automatically filtered to only your data by the database. A bug in our application code cannot leak another client's data — the database enforces the boundary." />
-          <Fact icon="🔒" title="Your session token is the only key"
-            body="When you log in, Supabase issues a JWT (JSON Web Token) signed with your user ID. Every database query uses this token to enforce ownership. Logging out immediately revokes access." />
-          <Fact icon="👁" title="No employee access through the app"
-            body="CashCall engineers use admin tools for operations and billing only — not the client-facing application. There is no 'admin view' of your dashboard." />
+          <Fact icon="🛡" title="Row Level Security on customer tables"
+            body="Sales, invoices, payroll, vendor and integration records can only be read or changed by the account that owns the location they belong to. We test this with automated cross-account checks." />
+          <Fact icon="🔒" title="Signed sessions"
+            body="When you log in you receive a signed session token tied to your user ID. The database uses it to decide which rows you may see. Logging out ends the session." />
+          <Fact icon="👁" title="Staff access"
+            body="A small number of CashCall staff have administrative access for operations, billing and support, protected by separate credentials. Our servers process your data in readable form to run invoice scanning, price alerts and daily digests. We do not sell your data or use it for advertising." />
         </Section>
 
         {/* Encryption in transit */}
@@ -76,15 +63,16 @@ export default function SecurityPage() {
             body="CashCall runs on Vercel (frontend) and Supabase (database) — both hosted on AWS data centers with SOC 2 Type II certification and physical access controls." />
         </Section>
 
-        {/* How invites work */}
-        <Section title="Invite-only access">
+        {/* Account creation */}
+        <Section title="Account creation">
           <p className="text-gray-400 text-sm leading-relaxed mb-4">
-            CashCall is not open to public signup. Every account is created through a personal invite link generated specifically for you.
+            Accounts are created through a personal invite link, or by signing up from a partner marketplace such as
+            the Clover App Market.
           </p>
           <Fact icon="🎫" title="Single-use invite links"
-            body="Your invite link is a cryptographically random UUID that expires in 30 days and can only be used once. Once your account is created, the link is permanently invalidated." />
-          <Fact icon="🚫" title="No shared credentials"
-            body="Each account has its own isolated database scope. There are no shared logins, shared demo accounts, or any data shared between clients." />
+            body="An invite link contains a random key, expires, and can only be used once. After your account is created the link stops working." />
+          <Fact icon="🚫" title="No shared data"
+            body="Each account sees only its own data. Customer data is never shared between accounts." />
         </Section>
 
         {/* Your rights */}
@@ -112,7 +100,7 @@ export default function SecurityPage() {
         </div>
 
         <div className="mt-10 text-center text-xs text-gray-700">
-          Last updated October 2026 · <Link href="/" className="hover:text-gray-500 transition-colors">cashcall.io</Link>
+          Last updated November 2026 · <Link href="/" className="hover:text-gray-500 transition-colors">cashcall.io</Link>
         </div>
       </div>
     </div>

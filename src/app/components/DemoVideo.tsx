@@ -304,7 +304,7 @@ function SolutionScreen({ pct }: { pct: number }) {
           { icon: "👥", title: "Labor Tracking", desc: "ADP sync + daily labor %", color: "#60a5fa" },
           { icon: "🥩", title: "Vendor Intel", desc: "Price history & spike alerts", color: "#f97316" },
           { icon: "🏪", title: "POS Integration", desc: "Any POS, real-time sales", color: "#34d399" },
-          { icon: "🔐", title: "AES-256 Encrypted", desc: "Zero-knowledge, client-side", color: "#6366f1" },
+          { icon: "🔐", title: "Encrypted", desc: "In transit and at rest", color: "#6366f1" },
         ].map((m, i) => (
           <div key={i} className="rounded-xl p-3 text-center"
             style={{ background: `${m.color}09`, border: `1px solid ${m.color}25` }}>
@@ -474,7 +474,7 @@ function CTAScreen({ pct }: { pct: number }) {
       </div>
 
       <p className="text-xs text-gray-600 mt-4" style={{ opacity: show(0.72) ? 1 : 0, transition: "opacity 0.7s" }}>
-        AES-256 zero-knowledge encryption · No commitment required · Built by restaurateurs
+        Encrypted in transit and at rest · No commitment required · Built by restaurateurs
       </p>
     </div>
   );

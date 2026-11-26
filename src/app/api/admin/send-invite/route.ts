@@ -261,7 +261,7 @@ export async function POST(req: NextRequest) {
       <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:14px;padding:20px 22px;">
         <p style="margin:0 0 10px;font-size:13px;font-weight:700;color:rgba(255,255,255,0.6);">🔐 Your data is encrypted, isolated, and never sold.</p>
         <p style="margin:0;font-size:12.5px;color:rgba(255,255,255,0.35);line-height:1.7;">
-          AES-256 encryption at rest and in transit · Row-level security (each account is a separate vault) ·
+          Encrypted at rest and in transit · Row-level security isolates each account ·
           SOC 2-grade infrastructure (Supabase) · Invite-only access · No third-party data sharing, ever.
           Your invite key <strong style="color:rgba(255,255,255,0.5);">${inviteKey}</strong> is unique to you.
         </p>

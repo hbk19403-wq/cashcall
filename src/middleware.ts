@@ -36,6 +36,7 @@ const CRON_PATHS = [
   "/api/notify/weekly",
   "/api/notify/daily",        // numbers brief: not scheduled, kept for manual runs
   "/api/pos/clover/sync",
+  "/api/pos/maghil/sync",
   "/api/cron/rollup-prices",
 ];
 

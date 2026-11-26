@@ -232,7 +232,7 @@ function LoginPageContent() {
           style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(0,212,168,0.15)", backdropFilter: "blur(12px)" }}>
           <div className="text-center">
             <h2 className="text-white font-semibold text-lg">Welcome back</h2>
-            <p className="text-gray-400 text-sm mt-0.5">Sign in to your encrypted vault</p>
+            <p className="text-gray-400 text-sm mt-0.5">Sign in to your account</p>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-4">

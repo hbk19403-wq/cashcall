@@ -3,9 +3,8 @@ import { useState, useEffect, Suspense } from "react";
 import { getAttribution, track } from "@/lib/attribution";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { generateEncryptionKey, exportKeyToHex, downloadMasterKey, storeSessionKey } from "@/lib/encryption";
 
-type Step = "checking" | "invalid" | "request" | "request_sent" | "account" | "vault" | "plan" | "done";
+type Step = "checking" | "invalid" | "request" | "request_sent" | "account" | "plan" | "done";
 
 function TrialPageInner() {
   const params = useSearchParams();
@@ -23,14 +22,6 @@ function TrialPageInner() {
   const [reqForm, setReqForm] = useState({ name: "", email: "", restaurantName: "", locations: "1" });
   const [reqLoading, setReqLoading] = useState(false);
   const [reqError, setReqError] = useState("");
-
-  // Vault
-  const [keyHex, setKeyHex] = useState("");
-  const [keyConfirmed, setKeyConfirmed] = useState(false);
-  const [downloaded, setDownloaded] = useState(false);
-  const [cryptoKey, setCryptoKey] = useState<CryptoKey | null>(null);
-  const [generating, setGenerating] = useState(false);
-  const [keyRevealed, setKeyRevealed] = useState(false);
 
   // Validate invite key on load
   useEffect(() => {
@@ -50,25 +41,6 @@ function TrialPageInner() {
       .catch(() => { setStep("invalid"); setInviteError("Could not validate your invite. Please try again."); });
   }, [inviteKey]);
 
-  useEffect(() => { if (step === "vault" && !keyHex) generateKey(); }, [step]);
-
-  async function generateKey() {
-    setGenerating(true);
-    try {
-      const key = await generateEncryptionKey();
-      const hex = await exportKeyToHex(key);
-      setCryptoKey(key); setKeyHex(hex);
-    } catch { setError("Failed to generate encryption key."); }
-    setGenerating(false);
-  }
-
-  async function handleDownload() {
-    if (!cryptoKey) return;
-    await downloadMasterKey(cryptoKey, form.restaurantName || "My Restaurant");
-    setDownloaded(true);
-    if (keyHex) storeSessionKey(keyHex);
-  }
-
   async function handleAccountSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
@@ -87,7 +59,7 @@ function TrialPageInner() {
       await fetch("/api/auth/setup-profile", { method: "POST" }).catch(() => {});
       // Claim the invite key
       await fetch("/api/invites/claim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: inviteKey }) }).catch(() => {});
-      setStep("vault");
+      setStep("plan");
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Sign up failed.");
     }
@@ -117,7 +89,6 @@ function TrialPageInner() {
 
   const steps = [
     { id: "account", label: "Account" },
-    { id: "vault",   label: "Your Vault" },
     { id: "plan",    label: "Plan" },
     { id: "done",    label: "Done" },
   ];
@@ -136,7 +107,7 @@ function TrialPageInner() {
             You've been invited: {inviteLabel}
           </div>
         ) : (
-          <div className="text-sm text-gray-500 mt-1">Your private, encrypted restaurant vault</div>
+          <div className="text-sm text-gray-500 mt-1">Your restaurant's financial command center</div>
         )}
       </div>
 
@@ -232,8 +203,8 @@ function TrialPageInner() {
           </div>
         )}
 
-        {/* ─── STEP INDICATOR (account/vault/plan/done) ─── */}
-        {["account","vault","plan","done"].includes(step) && (
+        {/* ─── STEP INDICATOR (account/plan/done) ─── */}
+        {["account","plan","done"].includes(step) && (
           <div className="flex items-center justify-center gap-0 mb-8">
             {steps.map((s, i) => (
               <div key={s.id} className="flex items-center">
@@ -263,12 +234,12 @@ function TrialPageInner() {
             <div className="flex items-center gap-2 mb-5 p-3 rounded-xl" style={{ background: "rgba(0,212,168,0.05)", border: "1px solid rgba(0,212,168,0.15)" }}>
               <span className="text-lg">🔐</span>
               <div className="text-xs text-gray-300">
-                <span className="text-teal-400 font-semibold">Zero-knowledge encryption.</span>{" "}
-                Your financial data is encrypted before it leaves your browser. We never see it — ever.
+                <span className="text-teal-400 font-semibold">Private by default.</span>{" "}
+                Your data is encrypted in transit and at rest, and only your account can access it.
               </div>
             </div>
             <h2 className="text-xl font-bold text-white mb-1">Create your account</h2>
-            <p className="text-sm text-gray-400 mb-5">Your private restaurant vault, accessible only to you.</p>
+            <p className="text-sm text-gray-400 mb-5">Your restaurant's private account.</p>
             <form onSubmit={handleAccountSubmit} className="space-y-4">
               {[
                 { key: "name", label: "Your Name", placeholder: "Alex Chen", type: "text" },
@@ -298,7 +269,7 @@ function TrialPageInner() {
               <button type="submit" disabled={loading}
                 className="w-full py-3 rounded-xl font-bold text-sm transition-all hover:opacity-90 disabled:opacity-50"
                 style={{ background: "#00d4a8", color: "#060b18" }}>
-                {loading ? "Creating account…" : "Continue → Create Your Vault"}
+                {loading ? "Creating account…" : "Continue → Choose Your Plan"}
               </button>
             </form>
             <div className="mt-5 pt-4 border-t text-center text-xs space-y-1" style={{ borderColor: "rgba(255,255,255,0.06)" }}>
@@ -310,72 +281,6 @@ function TrialPageInner() {
           </div>
         )}
 
-        {/* ─── VAULT ─── */}
-        {step === "vault" && (
-          <div className="space-y-4">
-            <div className="rounded-2xl p-6 border" style={{ background: "rgba(129,140,248,0.05)", borderColor: "rgba(129,140,248,0.2)" }}>
-              <div className="flex items-start gap-3 mb-5">
-                <div className="text-2xl">🔐</div>
-                <div>
-                  <h2 className="text-xl font-bold text-white">Your Encryption Vault</h2>
-                  <p className="text-sm text-gray-400 mt-0.5">
-                    We generated a 256-bit AES key for your restaurant. It encrypts all your financial data before it leaves your browser. We never see it.
-                  </p>
-                </div>
-              </div>
-              <div className="rounded-xl p-4 mb-4" style={{ background: "rgba(0,0,0,0.3)", border: "1px solid rgba(129,140,248,0.15)" }}>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs text-indigo-400 uppercase tracking-wider font-medium">Your AES-256 Encryption Key</span>
-                  <button onClick={() => setKeyRevealed(r => !r)} className="text-xs text-gray-400 hover:text-white transition-colors">
-                    {keyRevealed ? "Hide" : "Reveal"}
-                  </button>
-                </div>
-                {generating ? (
-                  <div className="text-xs text-gray-500 animate-pulse py-2">Generating cryptographic key…</div>
-                ) : (
-                  <div className="font-mono text-xs break-all leading-relaxed"
-                    style={{ color: keyRevealed ? "#818cf8" : "transparent", textShadow: keyRevealed ? "none" : "0 0 8px #818cf8", filter: keyRevealed ? "none" : "blur(4px)" }}>
-                    {keyHex || "—"}
-                  </div>
-                )}
-              </div>
-              <button onClick={handleDownload} disabled={!keyHex || generating}
-                className="w-full py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-40"
-                style={{ background: downloaded ? "rgba(0,212,168,0.15)" : "#818cf8", color: downloaded ? "#00d4a8" : "white", border: downloaded ? "1px solid rgba(0,212,168,0.4)" : "none" }}>
-                {downloaded ? "✓ Master Key Downloaded" : "⬇ Download Master Recovery Key (.txt)"}
-              </button>
-              {downloaded && (
-                <div className="mt-3 p-3 rounded-xl text-xs" style={{ background: "rgba(0,212,168,0.08)", border: "1px solid rgba(0,212,168,0.2)", color: "#94a3b8" }}>
-                  <strong className="text-white">Save this file</strong> in your password manager or an encrypted USB. This is the ONLY recovery method — we do not store a copy.
-                </div>
-              )}
-            </div>
-            <div className="rounded-2xl p-5 border" style={{ background: "rgba(255,255,255,0.02)", borderColor: "rgba(255,255,255,0.06)" }}>
-              <div className="text-xs text-gray-400 uppercase tracking-wider mb-3">What zero-knowledge means for you</div>
-              <div className="space-y-3">
-                {[
-                  { icon: "🔒", text: "Your financial data is encrypted before it leaves your browser — we never see plaintext." },
-                  { icon: "🚫", text: "We cannot read your data even if compelled. The key is yours alone." },
-                  { icon: "🏛", text: "Government subpoena? We hand over encrypted gibberish. Useless without your key." },
-                  { icon: "✓", text: "Military-grade AES-256-GCM — the same standard used by the US Department of Defense." },
-                ].map((f, i) => (
-                  <div key={i} className="flex gap-3 text-sm"><span>{f.icon}</span><span className="text-gray-400">{f.text}</span></div>
-                ))}
-              </div>
-            </div>
-            <label className="flex items-start gap-3 cursor-pointer p-3 rounded-xl border"
-              style={{ borderColor: keyConfirmed ? "rgba(0,212,168,0.4)" : "rgba(255,255,255,0.08)", background: keyConfirmed ? "rgba(0,212,168,0.05)" : "transparent" }}>
-              <input type="checkbox" checked={keyConfirmed} onChange={e => setKeyConfirmed(e.target.checked)} className="mt-0.5 accent-teal-400" />
-              <span className="text-sm text-gray-300">I have downloaded and saved my Master Recovery Key. I understand that losing it means permanent loss of access to my data.</span>
-            </label>
-            <button onClick={() => setStep("plan")} disabled={!downloaded || !keyConfirmed}
-              className="w-full py-3 rounded-xl font-bold text-sm transition-all disabled:opacity-30"
-              style={{ background: "#00d4a8", color: "#060b18" }}>
-              Continue → Choose Your Plan
-            </button>
-          </div>
-        )}
-
         {/* ─── PLAN ─── */}
         {step === "plan" && (
           <div className="space-y-4">
@@ -384,7 +289,7 @@ function TrialPageInner() {
               <p className="text-sm text-gray-400 mt-1">30-day free trial · Cancel anytime · No credit card required to start</p>
             </div>
             {[
-              { id: "starter", name: "Starter", price: "$99", period: "/month", locations: "1 location", features: ["Prime Cost Card", "AI Invoice OCR", "Sales Photo Scan", "Payroll Import", "Zero-Knowledge Vault", "Weekly P&L Email"], highlight: false },
+              { id: "starter", name: "Starter", price: "$99", period: "/month", locations: "1 location", features: ["Prime Cost Card", "AI Invoice OCR", "Sales Photo Scan", "Payroll Import", "Encrypted in transit and at rest", "Weekly P&L Email"], highlight: false },
               { id: "growth", name: "Growth", price: "$199", period: "/month", locations: "Up to 5 locations", features: ["Everything in Starter", "Multi-location Dashboard", "Cross-location Analytics", "Vendor Price Intelligence", "Priority Support"], highlight: true },
               { id: "enterprise", name: "Enterprise", price: "Let's talk", period: "", locations: "Unlimited locations", features: ["Everything in Growth", "White-label branding", "Custom integrations", "Dedicated account manager"], highlight: false },
             ].map(plan => (
@@ -416,12 +321,12 @@ function TrialPageInner() {
           <div className="text-center space-y-6">
             <div className="text-6xl">🎉</div>
             <div>
-              <h2 className="text-2xl font-bold text-white mb-2">Your vault is ready.</h2>
-              <p className="text-gray-400 text-sm">Welcome to CashCall, {form.name || "Chef"}. Your encrypted financial command center is live.</p>
+              <h2 className="text-2xl font-bold text-white mb-2">Your account is ready.</h2>
+              <p className="text-gray-400 text-sm">Welcome to CashCall, {form.name || "Chef"}. Your financial command center is live.</p>
             </div>
             <div className="rounded-2xl p-5 border text-left space-y-2" style={{ background: "rgba(0,212,168,0.05)", borderColor: "rgba(0,212,168,0.2)" }}>
               <div className="text-xs text-teal-400 uppercase tracking-wider mb-2">What's ready right now</div>
-              {["📊 Prime Cost dashboard", "🧾 AI Invoice OCR", "⚡ Sales Scan", "👥 Payroll import", "🔐 Encryption vault active"].map(item => (
+              {["📊 Prime Cost dashboard", "🧾 AI Invoice OCR", "⚡ Sales Scan", "👥 Payroll import", "🔐 Data encrypted in transit and at rest"].map(item => (
                 <div key={item} className="text-sm text-gray-300">{item}</div>
               ))}
             </div>

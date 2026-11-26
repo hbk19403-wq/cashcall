@@ -30,6 +30,7 @@ const securityHeaders = [
 ];
 
 const nextConfig = {
+  poweredByHeader: false, // do not advertise the framework in response headers
   eslint: { ignoreDuringBuilds: true },
   typescript: { ignoreBuildErrors: true },
   async headers() {
