@@ -1,65 +1,76 @@
 // Parsing for the Maghil Partner Reporting API response.
 // Pure functions (no I/O) so they can be tested without the network.
 //
-// The response format is not documented to us, so this parser is deliberately strict:
-// it returns null when it finds no sales field it recognises. The caller must treat null
-// as a failed sync. It must never be turned into a $0 day.
+// The format below was recorded from the live API on 27 Nov 2026 (field names and types only):
+//   { orders:  { totalCount, cancelledCount, unpaidCount, paidCount },
+//     sales:   { grossAmount, discountAmount, netAmount, taxAmount, otherChargesAmount, serviceFeeAmount, ... }  (strings)
+//     tips:    { tipAmount, gratuityAmount, totalAmount }                                                        (strings)
+//     refunds: { refunded: { orderCount, amount }, voided: {...}, comped: {...} },
+//     guests:  {...}, serviceFee: ..., ... }
+// One response summarises the whole requested range, so the caller asks for one day at a time.
+//
+// The parser is strict. It returns null unless sales.netAmount is a dollars-and-cents string.
+// The caller must treat null as a failed sync and must never turn it into a $0 day.
+// Amounts are passed through as the API's own decimal strings, so no floating-point is involved.
 
-export type MaghilDaySales = { pos_sales: number; cash_sales: number; cash_tips: number };
+export type MaghilDaySales = {
+  pos_sales: string;          // net sales across all tenders (Maghil's netAmount)
+  net_sales: string;
+  gross_sales?: string;
+  discounts?: string;
+  tax_collected?: string;
+  tips_collected?: string;
+  refunds?: string;
+  comps?: string;
+};
 
-const TOTAL_KEYS = ["totalSales", "total_sales", "netSales", "net_sales", "grossSales", "gross_sales"];
-const CASH_KEYS  = ["cashSales", "cash_sales"];
-const CARD_KEYS  = ["cardSales", "card_sales", "creditCardSales"];
-const TIP_KEYS   = ["tips", "totalTips", "total_tips"];
-
-function num(obj: Record<string, unknown>, keys: string[]): number | undefined {
-  for (const k of keys) {
-    const v = obj[k];
-    if (typeof v === "number" && Number.isFinite(v)) return v;
-    if (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))) return Number(v);
-  }
-  return undefined;
-}
+const DOLLARS = /^-?\d+\.\d{2}$/;
 
 function isObj(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-/** Unwraps the common envelopes: { report }, { summary }, { data } and { data: [..] }. */
-function unwrap(raw: unknown): Record<string, unknown> | null {
-  if (!isObj(raw)) return null;
-  const inner = raw.report ?? raw.summary ?? (Array.isArray(raw.data) ? raw.data[0] : raw.data);
-  return isObj(inner) ? inner : raw;
+function amount(parent: unknown, key: string): string | undefined {
+  const v = isObj(parent) ? parent[key] : undefined;
+  return typeof v === "string" && DOLLARS.test(v) ? v : undefined;
 }
 
-/** Sales for one day, or null when the payload has no recognised sales field. */
+/** Sales for one day, or null when the payload is not in the recorded format. */
 export function extractMaghilSales(raw: unknown): MaghilDaySales | null {
-  const r = unwrap(raw);
-  if (!r) return null;
+  if (!isObj(raw)) return null;
+  const net = amount(raw.sales, "netAmount");
+  if (net === undefined) return null;
 
-  const total = num(r, TOTAL_KEYS);
-  const cash  = num(r, CASH_KEYS);
-  const card  = num(r, CARD_KEYS);
-  const tips  = num(r, TIP_KEYS) ?? 0;
-
-  if (total === undefined && cash === undefined && card === undefined) return null;
-
-  const round = (n: number) => Math.round(n * 100) / 100;
-  if (cash !== undefined || card !== undefined) {
-    return { pos_sales: round(card ?? 0), cash_sales: round(cash ?? 0), cash_tips: round(tips) };
-  }
-  return { pos_sales: round(total ?? 0), cash_sales: 0, cash_tips: round(tips) };
+  const out: MaghilDaySales = { pos_sales: net, net_sales: net };
+  const optional: Array<[keyof MaghilDaySales, string | undefined]> = [
+    ["gross_sales", amount(raw.sales, "grossAmount")],
+    ["discounts", amount(raw.sales, "discountAmount")],
+    ["tax_collected", amount(raw.sales, "taxAmount")],
+    ["tips_collected", amount(raw.tips, "totalAmount")],
+    ["refunds", amount(isObj(raw.refunds) ? raw.refunds.refunded : undefined, "amount")],
+    ["comps", amount(isObj(raw.refunds) ? raw.refunds.comped : undefined, "amount")],
+  ];
+  for (const [column, value] of optional) if (value !== undefined) out[column] = value;
+  return out;
 }
 
-/** Key names and value types only (never values), for diagnosing an unrecognised response. */
+/**
+ * Key names and value types only (never values), for diagnosing an unrecognised response.
+ * A string is described by its format: string(0.00) for dollars and cents, string(int) for
+ * digits only, string(date) for an ISO date, otherwise string.
+ */
 export function describeShape(raw: unknown, depth = 0): string {
   if (raw === null) return "null";
-  if (Array.isArray(raw)) return `array(${raw.length})${raw.length && depth < 3 ? " of " + describeShape(raw[0], depth + 1) : ""}`;
+  if (typeof raw === "string") {
+    if (DOLLARS.test(raw)) return "string(0.00)";
+    if (/^-?\d+$/.test(raw)) return "string(int)";
+    if (/^-?\d+\.\d+$/.test(raw)) return "string(decimal)";
+    if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return "string(date)";
+    return "string";
+  }
+  if (Array.isArray(raw)) return `array(${raw.length})${raw.length && depth < 4 ? " of " + describeShape(raw[0], depth + 1) : ""}`;
   if (!isObj(raw)) return typeof raw;
-  const parts = Object.keys(raw).slice(0, 25).map(k => {
-    const v = raw[k];
-    if (depth < 3 && (isObj(v) || Array.isArray(v))) return `${k}: ${describeShape(v, depth + 1)}`;
-    return `${k}: ${v === null ? "null" : typeof v}`;
-  });
-  return `{ ${parts.join(", ")} }`.slice(0, 600);
+  const parts = Object.keys(raw).slice(0, 40).map(k =>
+    `${k}: ${depth < 4 ? describeShape(raw[k], depth + 1) : typeof raw[k]}`);
+  return `{ ${parts.join(", ")} }`.slice(0, 3000);
 }

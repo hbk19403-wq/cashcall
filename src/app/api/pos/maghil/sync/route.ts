@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
-import { describeShape, extractMaghilSales } from "@/lib/maghilReport";
+import { describeShape, extractMaghilSales, type MaghilDaySales } from "@/lib/maghilReport";
 
 // Maghil Partner Reporting API
 // POST https://maghil-partner-reporting-gateway-681142215919.us-east1.run.app/v1/stores/{STORE_ID}/reports
@@ -13,7 +13,6 @@ import { describeShape, extractMaghilSales } from "@/lib/maghilReport";
 const MAGHIL_BASE = "https://maghil-partner-reporting-gateway-681142215919.us-east1.run.app";
 
 type MaghilReport = Record<string, unknown>;
-type DaySales = { pos_sales: number; cash_sales: number; cash_tips: number };
 
 async function fetchMaghilRange(storeId: string, apiKey: string, startDate: string, endDate: string): Promise<MaghilReport> {
   const res = await fetch(`${MAGHIL_BASE}/v1/stores/${storeId}/reports`, {
@@ -30,45 +29,28 @@ async function fetchMaghilRange(storeId: string, apiKey: string, startDate: stri
   return await res.json() as MaghilReport;
 }
 
-// Returns one entry per business date. Never invents numbers: if the response has no
-// field we recognise, it throws with the response's shape (keys only, no values) so the
-// sync is recorded as failed instead of writing $0 days.
+// Returns one entry per business date. A Maghil report summarises the whole range it is asked
+// for, and a multi-day total cannot be split honestly, so each day is requested on its own.
+// Never invents numbers: an unrecognised response throws with its shape (field names and value
+// formats, never values), so the sync is recorded as failed instead of writing a $0 day.
 async function fetchMaghilDailySales(
   storeId: string,
   apiKey: string,
   startDate: string,
   endDate: string
-): Promise<Record<string, DaySales>> {
-  const json = await fetchMaghilRange(storeId, apiKey, startDate, endDate);
-
-  const breakdown = (json.dailyBreakdown ?? json.daily) as Record<string, unknown> | undefined;
-  if (breakdown && typeof breakdown === "object" && !Array.isArray(breakdown) && Object.keys(breakdown).length > 0) {
-    const result: Record<string, DaySales> = {};
-    for (const [date, dayData] of Object.entries(breakdown)) {
-      const sales = extractMaghilSales(dayData);
-      if (!sales) throw new Error(`Maghil response not recognised (daily). Shape: ${describeShape(dayData)}`);
-      result[date] = sales;
-    }
-    return result;
+): Promise<{ byDate: Record<string, MaghilDaySales>; shape: string }> {
+  const result: Record<string, MaghilDaySales> = {};
+  let shape = "";
+  const end = new Date(endDate + "T12:00:00Z");
+  for (let d = new Date(startDate + "T12:00:00Z"); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+    const day = d.toISOString().slice(0, 10);
+    const dayJson = await fetchMaghilRange(storeId, apiKey, day, day);
+    const sales = extractMaghilSales(dayJson);
+    if (!sales) throw new Error(`Maghil response not recognised. Shape: ${describeShape(dayJson)}`);
+    result[day] = sales;
+    if (!shape) shape = describeShape(dayJson);
   }
-
-  // No per-day breakdown. A multi-day total cannot be split honestly, so ask one day at a time.
-  if (startDate !== endDate) {
-    const result: Record<string, DaySales> = {};
-    const end = new Date(endDate + "T12:00:00Z");
-    for (let d = new Date(startDate + "T12:00:00Z"); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
-      const day = d.toISOString().slice(0, 10);
-      const dayJson = await fetchMaghilRange(storeId, apiKey, day, day);
-      const sales = extractMaghilSales(dayJson);
-      if (!sales) throw new Error(`Maghil response not recognised. Shape: ${describeShape(dayJson)}`);
-      result[day] = sales;
-    }
-    return result;
-  }
-
-  const sales = extractMaghilSales(json);
-  if (!sales) throw new Error(`Maghil response not recognised. Shape: ${describeShape(json)}`);
-  return { [startDate]: sales };
+  return { byDate: result, shape };
 }
 
 // ── Route handlers ────────────────────────────────────────────────────────────
@@ -138,23 +120,34 @@ async function syncHandler(req: NextRequest, body: Record<string, string> | null
         endDate   = specificDate;
       } else {
         const days = Math.min(daysBack, 30);
-        endDate   = new Date().toISOString().slice(0, 10);
-        startDate = new Date(Date.now() - (days - 1) * 86400000).toISOString().slice(0, 10);
+        // End at yesterday (UTC). "Today" is still trading, and for stores west of UTC the UTC
+        // date can be a day that has not started, so syncing it would store a misleading partial day.
+        endDate   = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        startDate = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
       }
 
       const storeId = conn.merchant_id;
       const apiKey  = conn.access_token;
 
-      const salesByDate = await fetchMaghilDailySales(storeId, apiKey, startDate, endDate);
+      const { byDate: salesByDate, shape } = await fetchMaghilDailySales(storeId, apiKey, startDate, endDate);
+
+      // Record the response's field names and value formats (never values) once per run, so a
+      // change in Maghil's format can be seen without guessing. Best-effort.
+      try {
+        await supabase.from("pos_sync_log").insert({
+          location_id: locId, provider: "maghil", sync_date: endDate,
+          rows_upserted: 0, error: null, event_type: "response_shape", detail: shape,
+        });
+      } catch { /* informational only */ }
 
       for (const [dateStr, sales] of Object.entries(salesByDate)) {
         const { error: upsertErr } = await supabase.from("daily_sales").upsert({
           location_id:          locId,
           sale_date:            dateStr,
-          pos_sales:            sales.pos_sales,
-          cash_sales:           sales.cash_sales,
-          cash_tips:            sales.cash_tips,
-          // Delivery, catering and safe-cash columns are deliberately not sent: an upsert
+          ...sales,               // Maghil's own decimal strings: net, gross, discounts, tax, tips, refunds, comps
+          source_provider:      "maghil",
+          // pos_sales carries net sales for all tenders; Maghil's report has no cash/card split.
+          // Cash, delivery, catering and safe-cash columns are deliberately not sent: an upsert
           // only updates the columns it is given, so manual entries for the day survive.
         }, { onConflict: "location_id,sale_date" });
 
@@ -187,7 +180,7 @@ async function syncHandler(req: NextRequest, body: Record<string, string> | null
         provider:      "maghil",
         sync_date:     new Date().toISOString().slice(0, 10),
         rows_upserted: 0,
-        error:         errMsg.slice(0, 500),
+        error:         errMsg.slice(0, 3000),
       });
     }
   }
