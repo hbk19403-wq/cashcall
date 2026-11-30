@@ -8,6 +8,7 @@
 
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { isFeeLine } from "@/lib/lineItemKinds";
 
 export interface SpikeAlert {
   name: string;
@@ -59,7 +60,7 @@ export async function GET() {
 
   const { data: lineItems } = await supabase
     .from("invoice_line_items")
-    .select("name, unit_price, unit, category, food_delivery_id")
+    .select("name, unit_price, unit, category, food_delivery_id, is_fee")
     .in("food_delivery_id", deliveryIds)
     .not("unit_price", "is", null)
     .gt("unit_price", 0);
@@ -80,6 +81,7 @@ export async function GET() {
   for (const li of lineItems) {
     const d = deliveryMap[li.food_delivery_id];
     if (!d) continue;
+    if (isFeeLine(li)) continue;   // fuel surcharges, delivery and deposits are not ingredients
     const key: ItemKey = `${d.locationId}::${li.name.toLowerCase().trim()}`;
     const price = Number(li.unit_price);
 
