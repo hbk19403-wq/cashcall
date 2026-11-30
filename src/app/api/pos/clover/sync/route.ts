@@ -3,6 +3,10 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
+import {
+  aggregateCloverDay, cloverGet, cloverGetAll, completedLocalDates, CloverHttpError, toDailySalesColumns, zonedDayWindow,
+  type CloverPayment, type CloverRefund, type CloverTender, type HttpGet,
+} from "@/lib/cloverDaily";
 
 // ── Clover API helpers ────────────────────────────────────────────────────────
 
@@ -11,101 +15,44 @@ const CLOVER_API = {
   sandbox:    "https://apisandbox.dev.clover.com",
 };
 
-interface CloverOrder {
-  id: string;
-  createdTime: number;    // ms since epoch
-  total: number;          // cents
-  paymentState: string;   // PAID | OPEN | REFUNDED
-  state: string;
-}
-
-interface CloverPayment {
-  id: string;
-  order: { id: string };
-  amount: number;         // cents
-  tipAmount: number;
-  tender: { label: string; labelKey: string };
-  createdTime: number;
-}
-
-async function cloverFetch(
-  baseUrl: string,
-  merchantId: string,
-  token: string,
-  path: string
-): Promise<unknown> {
-  const res = await fetch(`${baseUrl}/v3/merchants/${merchantId}${path}`, {
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+// One Clover merchant, read through the tested helpers in @/lib/cloverDaily.
+function cloverClient(baseUrl: string, merchantId: string, token: string) {
+  const get: HttpGet = url => fetch(url, {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+    signal: AbortSignal.timeout(20_000),
+    cache: "no-store",
   });
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Clover API ${res.status}: ${body.slice(0, 200)}`);
-  }
-  return res.json();
+  const getJson = (path: string) => cloverGet(get, `${baseUrl}/v3/merchants/${encodeURIComponent(merchantId)}${path}`);
+  return { getJson };
 }
 
-// Map Clover tender labels → our daily_sales columns
-function tenderToColumn(labelKey: string): string {
-  const k = (labelKey ?? "").toLowerCase();
-  if (k.includes("cash"))          return "cash_sales";
-  if (k.includes("credit") || k.includes("card") || k.includes("debit")) return "pos_sales";
-  if (k.includes("uber"))          return "uber_eats_gross";
-  if (k.includes("grub"))         return "grubhub_gross";
-  if (k.includes("door"))         return "doordash_gross";
-  if (k.includes("catering"))     return "catering_sales";
-  return "pos_sales"; // default everything else to POS
+// The merchant's own timezone, as set in Clover. Never assumed: without it a sale cannot be
+// put on the right day, so the sync stops.
+async function merchantTimeZone(getJson: (path: string) => Promise<unknown>): Promise<string> {
+  const props = await getJson("/properties") as { timezone?: unknown } | null;
+  const tz = props && typeof props.timezone === "string" ? props.timezone : "";
+  if (!tz) throw new Error("Clover did not return this merchant's timezone; nothing saved.");
+  return tz;
 }
 
-// Aggregate Clover payments for one date into daily_sales row shape
+// One local calendar day: every page of payments and refunds, added up in cents.
 async function fetchDailySales(
-  baseUrl: string,
-  merchantId: string,
-  token: string,
-  date: Date
-): Promise<Partial<{
-  cash_sales: number; pos_sales: number;
-  uber_eats_gross: number; grubhub_gross: number; doordash_gross: number;
-  catering_sales: number; cash_tips: number; safe_cash_balance: number;
-}>> {
-  const dayStart = new Date(date);
-  dayStart.setHours(0, 0, 0, 0);
-  const dayEnd   = new Date(date);
-  dayEnd.setHours(23, 59, 59, 999);
-
-  const from = dayStart.getTime();
-  const to   = dayEnd.getTime();
-
-  // Fetch PAID orders for the day
-  const ordersRes = await cloverFetch(
-    baseUrl, merchantId, token,
-    `/orders?filter=createdTime>=${from}&filter=createdTime<=${to}&filter=paymentState=PAID&expand=payments&limit=500`
-  ) as { elements?: CloverOrder[] };
-
-  const orders = ordersRes.elements ?? [];
-
-  const totals: Record<string, number> = {
-    cash_sales: 0, pos_sales: 0,
-    uber_eats_gross: 0, grubhub_gross: 0, doordash_gross: 0,
-    catering_sales: 0, cash_tips: 0,
+  getJson: (path: string) => Promise<unknown>,
+  day: string,
+  timeZone: string,
+  tenderById: Record<string, CloverTender>,
+): Promise<{ row: Record<string, number> | null; summary: string }> {
+  const { from, to } = zonedDayWindow(day, timeZone);
+  const window = `filter=createdTime>=${from}&filter=createdTime<${to}`;
+  const payments = await cloverGetAll<CloverPayment>(getJson, `/payments?${window}&expand=tender`);
+  const refunds  = await cloverGetAll<CloverRefund>(getJson, `/refunds?${window}&expand=payment`);
+  // Belt and braces: keep only rows whose own timestamp is inside the day.
+  const inDay = (t?: number) => typeof t === "number" && t >= from && t < to;
+  const totals = aggregateCloverDay(payments.filter(p => inDay(p.createdTime)), refunds.filter(r => inDay(r.createdTime)), tenderById);
+  return {
+    row: toDailySalesColumns(totals),
+    summary: `payments ${totals.paymentCount} of ${payments.length} listed, refunds ${totals.refundCount}, timezone ${timeZone}`,
   };
-
-  for (const order of orders) {
-    // Fetch payments for order to get tender breakdown
-    const pymtRes = await cloverFetch(
-      baseUrl, merchantId, token,
-      `/orders/${order.id}/payments?limit=50`
-    ) as { elements?: CloverPayment[] };
-
-    for (const p of (pymtRes.elements ?? [])) {
-      const col = tenderToColumn(p.tender?.labelKey ?? p.tender?.label ?? "");
-      totals[col] = (totals[col] ?? 0) + p.amount / 100;
-      if (col === "cash_sales") {
-        totals.cash_tips = (totals.cash_tips ?? 0) + (p.tipAmount ?? 0) / 100;
-      }
-    }
-  }
-
-  return totals;
 }
 
 // ── Route handlers ────────────────────────────────────────────────────────────
@@ -157,7 +104,7 @@ async function syncHandler(req: NextRequest, body: Record<string, string> | null
     locationIds = [locationId];
   } else if (isCron) {
     // Sync ALL connected locations
-    const { data: locs } = await supabase.from("pos_connections").select("location_id");
+    const { data: locs } = await supabase.from("pos_connections").select("location_id").eq("provider", "clover");
     locationIds = (locs ?? []).map(l => l.location_id);
   } else {
     return NextResponse.json({ error: "location_id required" }, { status: 400 });
@@ -195,40 +142,37 @@ async function syncHandler(req: NextRequest, body: Record<string, string> | null
     await supabase.from("pos_connections").update({ sync_status: "syncing" }).eq("id", conn.id);
 
     try {
-      // Dates to sync
-      const dates: Date[] = [];
-      if (specificDate) {
-        dates.push(new Date(specificDate + "T12:00:00"));
-      } else {
-        for (let i = 0; i < daysBack; i++) {
-          const d = new Date();
-          d.setDate(d.getDate() - i);
-          dates.push(d);
-        }
-      }
-
       // Support both old (client_id/api_token) and new OAuth columns
       const merchantId = conn.oauth_merchant_id || conn.client_id || conn.merchant_id;
       const apiToken   = conn.oauth_access_token || conn.api_token || conn.access_token;
+      const { getJson } = cloverClient(baseUrl, merchantId, apiToken);
 
-      for (const date of dates) {
-        const dateStr = date.toISOString().slice(0, 10);
-        const sales = await fetchDailySales(baseUrl, merchantId, apiToken, date);
+      const timeZone = await merchantTimeZone(getJson);
+      const tenders = await cloverGetAll<CloverTender>(getJson, "/tenders");
+      const tenderById: Record<string, CloverTender> = {};
+      for (const t of tenders) if (t.id) tenderById[t.id] = t;
 
-        // Upsert into daily_sales
-        const { error: upsertErr } = await supabase.from("daily_sales").upsert({
-          location_id:       locId,
-          sale_date:         dateStr,
-          cash_sales:        sales.cash_sales        ?? 0,
-          pos_sales:         sales.pos_sales         ?? 0,
-          uber_eats_gross:   sales.uber_eats_gross   ?? 0,
-          grubhub_gross:     sales.grubhub_gross     ?? 0,
-          doordash_gross:    sales.doordash_gross     ?? 0,
-          catering_sales:    sales.catering_sales    ?? 0,
-          cash_tips:         sales.cash_tips         ?? 0,
-          safe_cash_balance: null,
-          aggregator_commission: 0,
-        }, { onConflict: "location_id,sale_date" });
+      // Finished local days only: "today" is still trading and would be saved as a partial day.
+      let days: string[];
+      if (specificDate) {
+        zonedDayWindow(specificDate, timeZone); // validates the date
+        days = [specificDate];
+      } else {
+        days = completedLocalDates(Date.now(), timeZone, daysBack);
+      }
+
+      for (const dateStr of days) {
+        const { row, summary } = await fetchDailySales(getJson, dateStr, timeZone, tenderById);
+
+        // No activity in Clover: write nothing, so entries from other sources for that day survive.
+        // With activity: only the columns Clover reported are sent; an upsert leaves the rest alone.
+        let upsertErr: { message: string } | null = null;
+        if (row) {
+          const res = await supabase.from("daily_sales").upsert({
+            location_id: locId, sale_date: dateStr, ...row, source_provider: "clover", timezone: timeZone,
+          }, { onConflict: "location_id,sale_date" });
+          upsertErr = res.error;
+        }
 
         // Log the sync (best-effort)
         try {
@@ -236,12 +180,15 @@ async function syncHandler(req: NextRequest, body: Record<string, string> | null
             location_id:   locId,
             provider:      "clover",
             sync_date:     dateStr,
-            rows_upserted: upsertErr ? 0 : 1,
+            rows_upserted: row && !upsertErr ? 1 : 0,
             error:         upsertErr?.message ?? null,
+            event_type:    row ? null : "no_activity",
+            detail:        summary,
           });
         } catch { /* ignore if table missing */ }
 
-        if (!upsertErr) totalRows++;
+        if (upsertErr) throw new Error(`Could not save ${dateStr}: ${upsertErr.message}`);
+        if (row) totalRows++;
       }
 
       await supabase.from("pos_connections").update({
@@ -255,7 +202,7 @@ async function syncHandler(req: NextRequest, body: Record<string, string> | null
       errors.push(`${locId}: ${errMsg}`);
 
       // 401 = token expired/revoked → open the circuit breaker immediately
-      const is401 = errMsg.includes("401");
+      const is401 = e instanceof CloverHttpError ? e.status === 401 : false;
       await supabase.from("pos_connections").update({
         sync_status:        "error",
         sync_error:         errMsg,
