@@ -6,9 +6,9 @@ import { createClient as createServiceClient } from "@supabase/supabase-js";
 
 const ADMIN_EMAILS = ["hbk19403@gmail.com", "testcashcall@cashcall.io"];
 
-function generateKey(length = 16) {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  return Array.from({ length }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+// Invite keys are random UUIDs from the platform's cryptographic generator, never Math.random.
+function generateKey() {
+  return crypto.randomUUID();
 }
 
 export async function POST(req: NextRequest) {

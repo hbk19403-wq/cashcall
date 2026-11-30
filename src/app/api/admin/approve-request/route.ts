@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
-import { randomBytes } from "crypto";
+import { randomUUID } from "crypto";
 
 const ADMIN_EMAILS = ["hbk19403@gmail.com", "testcashcall@cashcall.io"];
 
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
   }
 
   // 3. Generate invite key
-  const key = randomBytes(12).toString("hex");
+  const key = randomUUID();
   const expiresAt = new Date();
   expiresAt.setDate(expiresAt.getDate() + 30); // 30-day trial
 
