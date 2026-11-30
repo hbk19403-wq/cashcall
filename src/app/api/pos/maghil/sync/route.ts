@@ -22,8 +22,10 @@ function isTransient(status: number, body: string): boolean {
 
 async function fetchMaghilRange(storeId: string, apiKey: string, startDate: string, endDate: string): Promise<MaghilReport> {
   let lastError = "";
+  let waitMs = 0;
   for (let attempt = 0; attempt < 3; attempt++) {
-    if (attempt > 0) await new Promise(resolve => setTimeout(resolve, 600 * attempt));
+    if (attempt > 0) await new Promise(resolve => setTimeout(resolve, waitMs || 600 * attempt));
+    waitMs = 0;
     try {
       const res = await fetch(`${MAGHIL_BASE}/v1/stores/${storeId}/reports`, {
         method: "POST",
@@ -37,6 +39,13 @@ async function fetchMaghilRange(storeId: string, apiKey: string, startDate: stri
       // The gateway echoes the request path, which includes the store id; keep only the message.
       lastError = `Maghil API ${res.status}: ${body.replace(/"path":"[^"]*",?/g, "").slice(0, 300)}`;
       if (!isTransient(res.status, body)) break;
+      // Maghil says how long to wait when rate limited. Wait if it is short; otherwise stop and say so.
+      const retryIn = /Try again in (\d+) seconds?/i.exec(body);
+      if (res.status === 429 && retryIn) {
+        const secs = parseInt(retryIn[1], 10);
+        if (secs > 15) { lastError = `Maghil rate limit reached. Try again in ${secs} seconds.`; break; }
+        waitMs = (secs + 1) * 1000;
+      }
     } catch (e) {
       lastError = `Maghil API unreachable: ${e instanceof Error ? e.message : "network error"}`;
     }
@@ -132,6 +141,8 @@ async function syncHandler(req: NextRequest, body: Record<string, string> | null
   const locationId   = params.get("location_id") ?? body?.location_id;
   const daysBack     = parseInt(params.get("days") ?? body?.days ?? "7", 10);
   const specificDate = params.get("date") ?? body?.date;
+  const rangeStart   = params.get("start") ?? body?.start;
+  const rangeEnd     = params.get("end") ?? body?.end;
 
   let locationIds: string[] = [];
 
@@ -166,7 +177,15 @@ async function syncHandler(req: NextRequest, body: Record<string, string> | null
       let startDate: string;
       let endDate: string;
 
-      if (specificDate) {
+      const isDay = (v: string | undefined | null): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v + "T00:00:00Z"));
+      if (isDay(rangeStart) && isDay(rangeEnd)) {
+        // Explicit window, for backfilling history in small pieces (Maghil rate-limits requests).
+        const span = (Date.parse(rangeEnd + "T00:00:00Z") - Date.parse(rangeStart + "T00:00:00Z")) / 86400000;
+        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        if (span < 0 || span > 30 || rangeEnd > yesterday) throw new Error("start/end must be 1 to 31 days, in order, ending no later than yesterday.");
+        startDate = rangeStart;
+        endDate   = rangeEnd;
+      } else if (specificDate) {
         startDate = specificDate;
         endDate   = specificDate;
       } else {
