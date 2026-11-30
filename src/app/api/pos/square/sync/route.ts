@@ -102,7 +102,12 @@ export async function POST(req: NextRequest) {
 async function syncHandler(req: NextRequest, body: Record<string, string> | null) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  const isCron = req.headers.get("x-vercel-cron") === "1";
+  // A plain "x-vercel-cron" header proves nothing (any caller can set it); only the cron secret counts.
+  const secret = process.env.CRON_SECRET;
+  const isCron = !!secret && (
+    req.headers.get("authorization") === `Bearer ${secret}` ||
+    req.headers.get("x-cron-key") === secret
+  );
   if (!user && !isCron) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const params = req.nextUrl.searchParams;
