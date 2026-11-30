@@ -31,6 +31,8 @@ const PRIME_COST_PCT = WEEK_PARTS.prime / 10;
 const FOOD_PCT = WEEK_PARTS.food / 10;
 const LABOR_PCT = WEEK_PARTS.labor / 10;
 const DAYS = WEEKLY_SALES.map(d => dayPnl(d, INFRA_DAILY, HOURLY_WAGE));
+// Friday against the average day of the week, in whole percent.
+const FRIDAY_VS_AVG = Math.round((WEEKLY_SALES[4].sales * 7 - TOTAL_SALES) * 100 / TOTAL_SALES);
 
 const LABOR_PULSE = WEEKLY_SALES.map(d => ({
   day: d.day,
@@ -199,7 +201,7 @@ export default function SandboxPage() {
       {/* Demo banner */}
       <div className="px-4 py-2 text-center text-xs border-b"
         style={{ background: "rgba(240,180,41,0.08)", borderColor: "rgba(240,180,41,0.2)", color: "#f0b429" }}>
-        ⚡ LIVE SIMULATION — Pre-loaded: Friday night surge (+54% vs avg), 18.3% poultry price hike, Sunday overtime alert
+        ⚡ LIVE SIMULATION — Pre-loaded: Friday night surge (+{FRIDAY_VS_AVG}% vs avg), {(changeTenths(PRICE_ITEMS[0].curr, PRICE_ITEMS[0].m1) / 10).toFixed(1)}% poultry price hike, Sunday overtime alert
       </div>
 
       {/* Tabs */}
@@ -343,7 +345,7 @@ export default function SandboxPage() {
                 <div className="flex items-start gap-3 p-3 rounded-xl" style={{ background: "rgba(0,212,168,0.08)", border: "1px solid rgba(0,212,168,0.25)" }}>
                   <span className="text-lg mt-0.5">🔥</span>
                   <div>
-                    <div className="text-sm font-semibold text-green-400">Friday Night: $12,450 (+54% vs weekly avg)</div>
+                    <div className="text-sm font-semibold text-green-400">Friday Night: {fmt(WEEKLY_SALES[4].sales)} (+{FRIDAY_VS_AVG}% vs weekly avg)</div>
                     <div className="text-xs text-gray-400 mt-0.5">Best sales day this week. POS $8,900 · Cash $2,100 · UberEats $980 · Liquor $470. Prime cost held at 53.7% — strong execution.</div>
                   </div>
                 </div>
@@ -1058,7 +1060,7 @@ export default function SandboxPage() {
         <div className="max-w-2xl mx-auto flex items-center justify-between gap-4">
           <div className="text-sm text-gray-300">
             <span className="font-semibold text-white">Ready to secure your own restaurant's data?</span>
-            <span className="text-gray-400"> · 30-day free trial · Your encryption key, generated now</span>
+            <span className="text-gray-400"> · 30-day free trial</span>
           </div>
           <Link href="/trial"
             className="flex-shrink-0 px-5 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap"
