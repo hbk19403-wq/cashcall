@@ -3,7 +3,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { fetchPLSummary } from "@/lib/fetchPL";
 import { validateYear } from "@/lib/validateParams";
-import HBKHeader from "@/app/components/HBKHeader";
+import CashCallHeader from "@/app/components/CashCallHeader";
 import PrintPDFButton from "@/app/components/PrintPDFButton";
 import PrintHeader from "@/app/components/PrintHeader";
 
@@ -88,7 +88,7 @@ export default async function TaxDocsPage({ searchParams }: Props) {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <HBKHeader username={profile.username} role={profile.role} />
+      <CashCallHeader username={profile.username} role={profile.role} />
 
       <main className="max-w-7xl mx-auto px-4 py-8 space-y-8" id="print-area">
         <PrintHeader title={`Annual Tax Documentation — ${year}`} subtitle="All Locations" />
