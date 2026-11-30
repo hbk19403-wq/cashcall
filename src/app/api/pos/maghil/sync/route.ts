@@ -14,19 +14,34 @@ const MAGHIL_BASE = "https://maghil-partner-reporting-gateway-681142215919.us-ea
 
 type MaghilReport = Record<string, unknown>;
 
+// Maghil's gateway sometimes answers with a transient failure (seen live: HTTP 400 wrapping
+// "read ECONNRESET"). Those are retried twice with a short pause; real errors are not.
+function isTransient(status: number, body: string): boolean {
+  return status === 429 || status >= 500 || /ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up/i.test(body);
+}
+
 async function fetchMaghilRange(storeId: string, apiKey: string, startDate: string, endDate: string): Promise<MaghilReport> {
-  const res = await fetch(`${MAGHIL_BASE}/v1/stores/${storeId}/reports`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-api-key": apiKey },
-    body: JSON.stringify({ startDate, endDate }),
-    signal: AbortSignal.timeout(20_000),
-    cache: "no-store",
-  });
-  if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Maghil API ${res.status}: ${body.slice(0, 300)}`);
+  let lastError = "";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await new Promise(resolve => setTimeout(resolve, 600 * attempt));
+    try {
+      const res = await fetch(`${MAGHIL_BASE}/v1/stores/${storeId}/reports`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-api-key": apiKey },
+        body: JSON.stringify({ startDate, endDate }),
+        signal: AbortSignal.timeout(20_000),
+        cache: "no-store",
+      });
+      if (res.ok) return await res.json() as MaghilReport;
+      const body = await res.text();
+      // The gateway echoes the request path, which includes the store id; keep only the message.
+      lastError = `Maghil API ${res.status}: ${body.replace(/"path":"[^"]*",?/g, "").slice(0, 300)}`;
+      if (!isTransient(res.status, body)) break;
+    } catch (e) {
+      lastError = `Maghil API unreachable: ${e instanceof Error ? e.message : "network error"}`;
+    }
   }
-  return await res.json() as MaghilReport;
+  throw new Error(lastError);
 }
 
 // Returns one entry per business date. A Maghil report summarises the whole range it is asked
