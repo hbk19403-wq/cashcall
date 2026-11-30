@@ -74,7 +74,10 @@ async function fetchMaghilDailySales(
     if (!rangeSales) throw new Error("Maghil range total not recognised; nothing saved.");
     const sumOfDays = days.reduce((t, d) => t + toCents(result[d].net_sales), 0);
     const rangeTotal = toCents(rangeSales.net_sales);
-    if (sumOfDays !== rangeTotal) {
+    // Maghil rounds each report to the cent on its own, so n one-day reports can differ from the
+    // range report by at most half a cent each, plus half a cent for the range: (n + 1) / 2 cents.
+    const tolerance = Math.ceil((days.length + 1) / 2);
+    if (Math.abs(sumOfDays - rangeTotal) > tolerance) {
       // One extra probe so the log shows how Maghil reads a window: first day asked as [day, next day].
       let probe = "n/a";
       try {
@@ -91,6 +94,8 @@ async function fetchMaghilDailySales(
   }
   return { byDate: result, shape };
 }
+
+function isZero(v: string | undefined): boolean { return v === undefined || /^-?0+\.00$/.test(v); }
 
 // "1234.56" -> 123456, exactly (no floating point).
 function toCents(decimal: string): number {
@@ -187,6 +192,9 @@ async function syncHandler(req: NextRequest, body: Record<string, string> | null
       } catch { /* informational only */ }
 
       for (const [dateStr, sales] of Object.entries(salesByDate)) {
+        // A day with no activity in Maghil is not written. Writing its zeros would overwrite
+        // figures that came from another source (manual entry, or a second POS) for that day.
+        if (isZero(sales.net_sales) && isZero(sales.gross_sales)) continue;
         const { error: upsertErr } = await supabase.from("daily_sales").upsert({
           location_id:          locId,
           sale_date:            dateStr,
