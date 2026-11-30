@@ -64,8 +64,8 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { location_id, start_date, end_date, demo = false } =
-    await req.json() as { location_id: string; start_date: string; end_date: string; demo?: boolean };
+  const { location_id, start_date, end_date } =
+    await req.json() as { location_id: string; start_date: string; end_date: string };
 
   if (!location_id) return NextResponse.json({ error: "location_id required" }, { status: 400 });
 
@@ -88,9 +88,15 @@ export async function POST(req: NextRequest) {
 
   let byDate: Record<string, { gross: number; commission: number }>;
 
-  if (demo || !conn?.api_key) {
-    byDate = generateDemoData(start_date, end_date);
-  } else {
+  // Never write numbers that did not come from the provider. With no saved API key there is
+  // nothing to sync, so say so and change nothing.
+  if (!conn?.api_key) {
+    return NextResponse.json(
+      { error: "NOT_CONNECTED", message: "This delivery account is not connected yet. Enter the monthly totals manually, or connect the account first." },
+      { status: 409 },
+    );
+  }
+  {
     try {
       const startMs = new Date(start_date).getTime();
       const endMs   = new Date(end_date).getTime() + 86400000 - 1;
@@ -105,19 +111,20 @@ export async function POST(req: NextRequest) {
   for (const [date, { gross, commission }] of Object.entries(byDate)) {
     const { data: existing } = await db
       .from("daily_sales")
-      .select("id, aggregator_commission")
+      .select("id, aggregator_commission, uber_eats_gross")
       .eq("location_id", location_id)
-      .eq("delivery_date", date)
+      .eq("sale_date", date)
       .single();
 
     if (existing) {
       await db.from("daily_sales").update({
         uber_eats_gross: gross,
-        aggregator_commission: (existing.aggregator_commission ?? 0) + commission,
+        // Commission is added only the first time this provider reports the day, so a re-sync cannot double it.
+        ...(Number(existing.uber_eats_gross ?? 0) === 0 ? { aggregator_commission: Number(existing.aggregator_commission ?? 0) + commission } : {}),
       }).eq("id", existing.id);
     } else {
       await db.from("daily_sales").insert({
-        location_id, delivery_date: date,
+        location_id, sale_date: date,
         uber_eats_gross: gross, aggregator_commission: commission,
         cash_sales: 0, pos_sales: 0, grubhub_gross: 0,
         doordash_gross: 0, catering_sales: 0, cash_tips: 0,
@@ -129,7 +136,7 @@ export async function POST(req: NextRequest) {
   await db.from("delivery_connections")
     .upsert({ location_id, provider: "ubereats", last_synced: new Date().toISOString() }, { onConflict: "location_id,provider" });
 
-  return NextResponse.json({ ok: true, days_synced: upserted, demo: !conn?.api_key });
+  return NextResponse.json({ ok: true, days_synced: upserted, demo: false });
 }
 
 export async function GET(req: NextRequest) {
@@ -152,20 +159,4 @@ export async function GET(req: NextRequest) {
     .single();
 
   return NextResponse.json({ connected: !!data?.store_id, last_synced: data?.last_synced ?? null });
-}
-
-function generateDemoData(start: string, end: string) {
-  const byDate: Record<string, { gross: number; commission: number }> = {};
-  const cur = new Date(start);
-  while (cur <= new Date(end)) {
-    const dateStr = cur.toISOString().slice(0, 10);
-    const isWeekend = cur.getDay() === 0 || cur.getDay() === 6;
-    const baseGross = isWeekend ? 280 + Math.random() * 160 : 160 + Math.random() * 100;
-    byDate[dateStr] = {
-      gross: Math.round(baseGross * 100) / 100,
-      commission: Math.round(baseGross * (0.27 + Math.random() * 0.06) * 100) / 100,
-    };
-    cur.setDate(cur.getDate() + 1);
-  }
-  return byDate;
 }
