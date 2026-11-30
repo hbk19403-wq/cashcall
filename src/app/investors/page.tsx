@@ -78,7 +78,7 @@ export default function InvestorsPage() {
               </div>
               <div className="p-5 flex flex-col flex-1" style={{ background: "#00d4a806" }}>
                 <h3 className="text-white font-black text-base mb-1">SaaS &amp; OCR Engine</h3>
-                <p className="font-bold text-sm mb-4" style={{ color: BRAND }}>$80/location/mo</p>
+                <p className="font-bold text-sm mb-4" style={{ color: BRAND }}>$99–$199/mo</p>
                 <p className="text-slate-400 text-xs leading-relaxed flex-1">
                   Daily prime cost dashboard, invoice OCR, POS/payroll sync. The operational data layer that enables every other revenue stream.
                 </p>
@@ -277,10 +277,10 @@ export default function InvestorsPage() {
                   { feature: "Daily Prime Cost Alert",      cc: "✓",              r365: "✓",       me: "✓",       qb: "✗" },
                   { feature: "Invoice OCR (< 60 sec)",      cc: "✓",              r365: "Partial", me: "✓",       qb: "✗" },
                   { feature: "AI Insights (Plain English)", cc: "✓",              r365: "✗",       me: "✗",       qb: "✗" },
-                  { feature: "B2B Bill Pay Integration",    cc: "✓ (Roadmap)",    r365: "✗",       me: "✗",       qb: "✗" },
-                  { feature: "GPO Marketplace Rebates",     cc: "✓ (Roadmap)",    r365: "✗",       me: "✗",       qb: "✗" },
+                  { feature: "B2B Bill Pay Integration",    cc: "Roadmap",        r365: "✗",       me: "✗",       qb: "✗" },
+                  { feature: "GPO Marketplace Rebates",     cc: "Roadmap",        r365: "✗",       me: "✗",       qb: "✗" },
                   { feature: "< 5 min Setup",               cc: "✓",              r365: "✗",       me: "Partial", qb: "✓" },
-                  { feature: "Price per Location/mo",       cc: "$80",            r365: "$599+",   me: "$300+",   qb: "$30" },
+                  { feature: "Starting price per month",    cc: "$99",            r365: "$599+",   me: "$300+",   qb: "$30" },
                   { feature: "Built for Indie Operators",   cc: "✓",              r365: "✗",       me: "Partial", qb: "✗" },
                 ].map((row, i) => (
                   <tr key={row.feature} className={i % 2 === 0 ? "bg-slate-900/40" : ""}>

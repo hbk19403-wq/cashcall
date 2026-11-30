@@ -756,10 +756,10 @@ function CompetitiveSection() {
     { feature: "Daily Prime Cost Alert",      cc: "✓",           r365: "✓",       me: "✓",       qb: "✗" },
     { feature: "Invoice OCR (< 60 sec)",      cc: "✓",           r365: "Partial", me: "✓",       qb: "✗" },
     { feature: "AI Insights (Plain English)", cc: "✓",           r365: "✗",       me: "✗",       qb: "✗" },
-    { feature: "B2B Bill Pay Integration",    cc: "✓ Roadmap",   r365: "✗",       me: "✗",       qb: "✗" },
-    { feature: "GPO Marketplace Rebates",     cc: "✓ Roadmap",   r365: "✗",       me: "✗",       qb: "✗" },
+    { feature: "B2B Bill Pay Integration",    cc: "Roadmap",     r365: "✗",       me: "✗",       qb: "✗" },
+    { feature: "GPO Marketplace Rebates",     cc: "Roadmap",     r365: "✗",       me: "✗",       qb: "✗" },
     { feature: "< 5 min Setup",               cc: "✓",           r365: "✗",       me: "Partial", qb: "✓" },
-    { feature: "Price per Location/mo",       cc: "$80",         r365: "$599+",   me: "$300+",   qb: "$30" },
+    { feature: "Starting price per month",    cc: "$99",         r365: "$599+",   me: "$300+",   qb: "$30" },
     { feature: "Built for Indie Operators",   cc: "✓",           r365: "✗",       me: "Partial", qb: "✗" },
   ];
   return (
@@ -772,7 +772,7 @@ function CompetitiveSection() {
           Purpose-built for independent operators —<br className="hidden sm:block" />
           <span style={{ color: BRAND }}> not an afterthought in enterprise ERP</span>
         </h2>
-        <p className="text-slate-400 mb-10 max-w-2xl">Restaurant365 costs $599+/mo. MarginEdge $300+. Neither has AI insights, bill pay, or GPO rebates. CashCall does — at $80.</p>
+        <p className="text-slate-400 mb-10 max-w-2xl">Restaurant365 costs $599+/mo. MarginEdge $300+. Neither offers plain-English AI insights. CashCall does, from $99 a month. Bill pay and GPO rebates are on our roadmap.</p>
 
         <div className="overflow-x-auto">
           <table className="w-full text-sm border-collapse min-w-[600px]">

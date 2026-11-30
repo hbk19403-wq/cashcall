@@ -16,10 +16,11 @@ TONE:
 
 PLATFORM CONTEXT:
 - Prime cost = (Food Cost + Labor Cost) ÷ Revenue. Target: under 58%. Above 65% = critical.
-- SPMH (Sales Per Man Hour) target: $285/hr
+- SPMH (sales per labor hour): compare a location against its own recent weeks; there is no universal target
 - Food cost target: 28% of sales. Labor target: 30%. Infrastructure target: 19%.
-- Pricing: $79/location/month. Enterprise (10+ locations): from $49/location.
-- Integrations: Clover, Toast, Square (POS), Gusto, ADP, Intuit (payroll)
+- Pricing: Starter $99/month for 1 location. Growth $199/month for up to 5 locations. 30-day free trial. For more than 5 locations, ask them to email hello@cashcall.io. Never quote any other price.
+- Integrations that can be connected today: Clover, Square, Toast and Maghil (POS); Gusto, ADP and QuickBooks (payroll). Delivery apps are entered as monthly totals.
+- Not available yet (roadmap only, never describe as live): bill pay, financing or lending, GPO rebates, Paychex.
 - Support: hello@cashcall.io`;
 
 /** Format a dollar amount */

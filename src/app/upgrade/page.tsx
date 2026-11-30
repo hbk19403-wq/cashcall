@@ -13,7 +13,6 @@ const PLANS = [
       "Daily food cost tracking",
       "Invoice scanning & OCR",
       "Sales & P&L dashboard",
-      "WhatsApp invoice upload",
       "Email invoice forwarding",
       "6-month analytics",
     ],

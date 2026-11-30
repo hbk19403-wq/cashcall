@@ -51,8 +51,8 @@ const SECTIONS = [
     title: "Payroll & Labor",
     steps: [
       { n: "→", heading: "Manual payroll entry", body: "Go to Location → Payroll → 📥 Import CSV. Export your payroll summary as a CSV from your payroll provider and upload it. CashCall maps employee names, roles, hours, and gross wages automatically." },
-      { n: "→", heading: "Direct payroll sync (recommended)", body: "Go to Payroll → 🔗 Connect. Select your payroll provider (ADP, QuickBooks, Gusto, or Paychex), enter your Client ID and API Token from your provider's developer portal, and click Save & Connect. After each pay period, labor data syncs automatically." },
-      { n: "→", heading: "Where to find your API credentials", body: "ADP: My Account → Marketplace → My Apps → Credentials. QuickBooks: developer.intuit.com → My Apps → Keys & Credentials. Gusto: app.gusto.com → Developer → API. Paychex: developer.paychex.com → My Applications." },
+      { n: "→", heading: "Direct payroll sync (recommended)", body: "Go to Payroll → 🔗 Connect. Select your payroll provider (ADP, QuickBooks or Gusto), enter your Client ID and API Token from your provider's developer portal, and click Save & Connect. After each pay period, labor data syncs automatically." },
+      { n: "→", heading: "Where to find your API credentials", body: "ADP: My Account → Marketplace → My Apps → Credentials. QuickBooks: developer.intuit.com → My Apps → Keys & Credentials. Gusto: app.gusto.com → Developer → API." },
       { n: "→", heading: "Labor breakdown", body: "CashCall breaks labor by role (FOH, BOH, Management, etc.) and shows hours vs. labor cost % against your target for each pay period." },
     ],
   },

@@ -69,7 +69,7 @@ export default function CashCallChat() {
 
   const quickQuestions = [
     "How does prime cost tracking work?",
-    "What does $79/month include?",
+    "What does the $99/month plan include?",
     "How do I set it up?",
     "Does it work with Toast / Clover?",
   ];
