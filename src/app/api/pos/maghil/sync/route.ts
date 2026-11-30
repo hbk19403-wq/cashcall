@@ -62,8 +62,9 @@ async function fetchMaghilDailySales(
   apiKey: string,
   startDate: string,
   endDate: string
-): Promise<{ byDate: Record<string, MaghilDaySales>; shape: string }> {
+): Promise<{ byDate: Record<string, MaghilDaySales>; shape: string; activity: Record<string, string> }> {
   const result: Record<string, MaghilDaySales> = {};
+  const activity: Record<string, string> = {};
   let shape = "";
   const end = new Date(endDate + "T12:00:00Z");
   for (let d = new Date(startDate + "T12:00:00Z"); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
@@ -72,6 +73,7 @@ async function fetchMaghilDailySales(
     const sales = extractMaghilSales(dayJson);
     if (!sales) throw new Error(`Maghil response not recognised. Shape: ${describeShape(dayJson)}`);
     result[day] = sales;
+    activity[day] = describeActivity(dayJson);
     if (!shape) shape = describeShape(dayJson);
   }
 
@@ -101,7 +103,16 @@ async function fetchMaghilDailySales(
       );
     }
   }
-  return { byDate: result, shape };
+  return { byDate: result, shape, activity };
+}
+
+// Order counts and unpaid amount for one day, as Maghil reports them. Kept in the sync log so a
+// day that shows no sales can be told apart from a day whose orders are simply not yet paid.
+function describeActivity(raw: MaghilReport): string {
+  const o = (raw.orders ?? {}) as Record<string, unknown>;
+  const sl = (raw.sales ?? {}) as Record<string, unknown>;
+  const n = (v: unknown) => (typeof v === "number" || typeof v === "string" ? String(v) : "?");
+  return `orders total ${n(o.totalCount)}, paid ${n(o.paidCount)}, unpaid ${n(o.unpaidCount)}, cancelled ${n(o.cancelledCount)}; outstanding ${n(sl.outstandingAmount)}`;
 }
 
 function isZero(v: string | undefined): boolean { return v === undefined || /^-?0+\.00$/.test(v); }
@@ -199,7 +210,7 @@ async function syncHandler(req: NextRequest, body: Record<string, string> | null
       const storeId = conn.merchant_id;
       const apiKey  = conn.access_token;
 
-      const { byDate: salesByDate, shape } = await fetchMaghilDailySales(storeId, apiKey, startDate, endDate);
+      const { byDate: salesByDate, shape, activity } = await fetchMaghilDailySales(storeId, apiKey, startDate, endDate);
 
       // Record the response's field names and value formats (never values) once per run, so a
       // change in Maghil's format can be seen without guessing. Best-effort.
@@ -213,7 +224,15 @@ async function syncHandler(req: NextRequest, body: Record<string, string> | null
       for (const [dateStr, sales] of Object.entries(salesByDate)) {
         // A day with no activity in Maghil is not written. Writing its zeros would overwrite
         // figures that came from another source (manual entry, or a second POS) for that day.
-        if (isZero(sales.net_sales) && isZero(sales.gross_sales)) continue;
+        if (isZero(sales.net_sales) && isZero(sales.gross_sales)) {
+          try {
+            await supabase.from("pos_sync_log").insert({
+              location_id: locId, provider: "maghil", sync_date: dateStr, rows_upserted: 0,
+              error: null, event_type: "no_activity", detail: activity[dateStr] ?? null,
+            });
+          } catch { /* informational only */ }
+          continue;
+        }
         const { error: upsertErr } = await supabase.from("daily_sales").upsert({
           location_id:          locId,
           sale_date:            dateStr,
@@ -230,6 +249,7 @@ async function syncHandler(req: NextRequest, body: Record<string, string> | null
           sync_date:      dateStr,
           rows_upserted:  upsertErr ? 0 : 1,
           error:          upsertErr?.message ?? null,
+          detail:         activity[dateStr] ?? null,
         });
 
         if (!upsertErr) totalRows++;
