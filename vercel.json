@@ -19,10 +19,6 @@
     {
       "path": "/api/reports/scheduled",
       "schedule": "0 7 * * *"
-    },
-    {
-      "path": "/api/pos/maghil/sync",
-      "schedule": "0 5 * * *"
     }
   ]
 }
