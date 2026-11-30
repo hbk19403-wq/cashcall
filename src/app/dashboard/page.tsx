@@ -332,8 +332,8 @@ export default async function DashboardPage({ searchParams }: Props) {
               <MonthPicker current={month} />
             </div>
           </div>
-          {/* Row 2: Action buttons — horizontally scrollable, always visible */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 no-print" style={{ scrollbarWidth: "none" }}>
+          {/* Row 2: Action buttons — wrap onto more rows so none is ever cut off */}
+          <div className="flex flex-wrap items-center gap-2 pb-1 no-print">
             <Link href="/analytics"
               className="flex items-center gap-1.5 text-sm font-medium rounded-xl px-3 py-2 transition-colors whitespace-nowrap flex-shrink-0"
               style={{ background: "rgba(99,102,241,0.15)", border: "1px solid rgba(99,102,241,0.35)", color: "#a5b4fc" }}>

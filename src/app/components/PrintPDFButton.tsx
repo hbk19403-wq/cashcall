@@ -101,9 +101,10 @@ export default function PrintPDFButton({
         onClick={handlePrint}
         className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all border"
         style={{
-          background: "rgba(44,26,14,0.06)",
-          border: "1px solid rgba(44,26,14,0.2)",
-          color: "#060b18",
+          // Solid colours so the button reads on both the dark dashboard and light report pages.
+          background: "#1f2937",
+          border: "1px solid #6b7280",
+          color: "#f9fafb",
         }}
         title="Print this page"
       >
@@ -121,7 +122,7 @@ export default function PrintPDFButton({
         className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all disabled:opacity-60"
         style={{
           background: "linear-gradient(135deg, #00b896, #00d4a8)",
-          color: "white",
+          color: "#06281f",
         }}
         title="Download as PDF"
       >
