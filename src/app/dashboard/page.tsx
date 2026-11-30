@@ -13,6 +13,7 @@ import InstallPrompt from "@/app/components/InstallPrompt";
 import ImportDataWidget from "@/app/components/ImportDataWidget";
 import { LocationWeeklyPanel } from "@/app/components/WeeklyPulseSection";
 import PriceAlertsWidget from "@/app/dashboard/PriceAlertsWidget";
+import { isAdminEmail } from "@/lib/admin";
 
 interface Props { searchParams: Promise<{ month?: string }>; }
 
@@ -380,7 +381,7 @@ export default async function DashboardPage({ searchParams }: Props) {
               style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.12)", color: "#9ca3af" }}>
               🔐 Security
             </Link>
-            {["hbk19403@gmail.com", "testcashcall@cashcall.io"].includes(user.email ?? "") && (
+            {isAdminEmail(user.email) && (
               <Link href="/admin/clients"
                 className="text-sm font-medium rounded-xl px-3 py-2 transition-colors whitespace-nowrap flex-shrink-0"
                 style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.4)", color: "#f87171" }}>

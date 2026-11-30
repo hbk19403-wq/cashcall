@@ -3,8 +3,8 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
+import { isAdminEmail } from "@/lib/admin";
 
-const ADMIN_EMAILS = ["hbk19403@gmail.com", "testcashcall@cashcall.io"];
 
 // Invite keys are random UUIDs from the platform's cryptographic generator, never Math.random.
 function generateKey() {
@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
   // ── Auth check ──────────────────────────────────────────────────────────────
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user || !ADMIN_EMAILS.includes(user.email ?? "")) {
+  if (!user || !isAdminEmail(user.email)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
 
