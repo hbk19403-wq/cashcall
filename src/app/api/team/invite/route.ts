@@ -4,9 +4,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
 
-function generateToken(len = 32) {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
-  return Array.from({ length: len }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+// Invitation tokens come from the cryptographic generator, never Math.random.
+function generateToken() {
+  return crypto.randomUUID();
 }
 
 export async function POST(req: NextRequest) {
