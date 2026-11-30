@@ -65,7 +65,38 @@ async function fetchMaghilDailySales(
     result[day] = sales;
     if (!shape) shape = describeShape(dayJson);
   }
+
+  // Reconciliation: the per-day figures must add up to Maghil's own total for the whole range.
+  // If they do not, the one-day window is not being read the way we assume, and nothing is saved.
+  const days = Object.keys(result);
+  if (days.length > 1) {
+    const rangeSales = extractMaghilSales(await fetchMaghilRange(storeId, apiKey, startDate, endDate));
+    if (!rangeSales) throw new Error("Maghil range total not recognised; nothing saved.");
+    const sumOfDays = days.reduce((t, d) => t + toCents(result[d].net_sales), 0);
+    const rangeTotal = toCents(rangeSales.net_sales);
+    if (sumOfDays !== rangeTotal) {
+      // One extra probe so the log shows how Maghil reads a window: first day asked as [day, next day].
+      let probe = "n/a";
+      try {
+        const next = new Date(startDate + "T12:00:00Z"); next.setUTCDate(next.getUTCDate() + 1);
+        const p = extractMaghilSales(await fetchMaghilRange(storeId, apiKey, startDate, next.toISOString().slice(0, 10)));
+        probe = p ? p.net_sales : "unrecognised";
+      } catch { /* diagnostic only */ }
+      throw new Error(
+        `Maghil daily figures do not add up to its range total; nothing saved. ` +
+        `Range ${startDate}..${endDate} net ${rangeSales.net_sales}; sum of ${days.length} single days ${(sumOfDays / 100).toFixed(2)}; ` +
+        `per day [${days.map(d => result[d].net_sales).join(", ")}]; first day asked as two-day window ${probe}.`
+      );
+    }
+  }
   return { byDate: result, shape };
+}
+
+// "1234.56" -> 123456, exactly (no floating point).
+function toCents(decimal: string): number {
+  const m = /^(-?)(\d+)\.(\d{2})$/.exec(decimal);
+  if (!m) throw new Error("Maghil amount not in 0.00 format");
+  return (m[1] ? -1 : 1) * (parseInt(m[2], 10) * 100 + parseInt(m[3], 10));
 }
 
 // ── Route handlers ────────────────────────────────────────────────────────────
