@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
+import { changeTenths, dayPnl, fmtCents, fmtTenths, impactCents, pctParts, salesPerLaborHour } from "@/lib/sandboxMath";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 
 // ── Simulation data ─────────────────────────────────────────────────────────
@@ -22,38 +23,19 @@ const TOTAL_LABOR = WEEKLY_SALES.reduce((a, d) => a + d.labor, 0);
 const TOTAL_FOOD = WEEKLY_SALES.reduce((a, d) => a + d.food, 0);
 const INFRA = 9600;
 const NET_PROFIT = TOTAL_SALES - TOTAL_LABOR - TOTAL_FOOD - INFRA;
-const PRIME_COST_PCT = ((TOTAL_LABOR + TOTAL_FOOD) / TOTAL_SALES) * 100;
-const FOOD_PCT = (TOTAL_FOOD / TOTAL_SALES) * 100;
-const LABOR_PCT = (TOTAL_LABOR / TOTAL_SALES) * 100;
-
-const INVOICE_ALERTS = [
-  {
-    id: 1, vendor: "Sysco Foods", category: "Poultry", item: "Chicken Breast (lb)",
-    prev: 2.89, curr: 3.42, qty: 580, unit: "lb",
-    impact: Math.round((3.42 - 2.89) * 580),
-    pct: ((3.42 - 2.89) / 2.89 * 100).toFixed(1),
-    severity: "critical",
-  },
-  {
-    id: 2, vendor: "Restaurant Depot", category: "Produce", item: "Roma Tomatoes (case)",
-    prev: 18.40, curr: 19.20, qty: 40, unit: "case",
-    impact: Math.round((19.20 - 18.40) * 40),
-    pct: ((19.20 - 18.40) / 18.40 * 100).toFixed(1),
-    severity: "warning",
-  },
-  {
-    id: 3, vendor: "US Foods", category: "Spices", item: "Garam Masala (5lb)",
-    prev: 34.00, curr: 35.50, qty: 12, unit: "bag",
-    impact: Math.round((35.50 - 34.00) * 12),
-    pct: ((35.50 - 34.00) / 34.00 * 100).toFixed(1),
-    severity: "info",
-  },
-];
+const HOURLY_WAGE = 18;          // demo assumption used to turn labor dollars into labor hours
+const SPMH_TARGET = 50;          // sales per labor hour target for the demo
+const INFRA_DAILY = Math.round(INFRA / 7);
+const WEEK_PARTS = pctParts(TOTAL_FOOD, TOTAL_LABOR, TOTAL_SALES);
+const PRIME_COST_PCT = WEEK_PARTS.prime / 10;
+const FOOD_PCT = WEEK_PARTS.food / 10;
+const LABOR_PCT = WEEK_PARTS.labor / 10;
+const DAYS = WEEKLY_SALES.map(d => dayPnl(d, INFRA_DAILY, HOURLY_WAGE));
 
 const LABOR_PULSE = WEEKLY_SALES.map(d => ({
   day: d.day,
-  spmh: parseFloat((d.sales / (d.labor / 18)).toFixed(0)),
-  target: 285,
+  spmh: salesPerLaborHour(d.sales, d.labor, HOURLY_WAGE),
+  target: SPMH_TARGET,
   overtime: d.day === "Sun" ? "2.4 hrs OT" : null,
 }));
 
@@ -92,20 +74,39 @@ const PRICE_ITEMS = [
     status: "drop", recommendation: "Down 5.8%! Great time to feature salmon specials and build this week's margin." },
 ];
 
-const TOTAL_PRICE_IMPACT = PRICE_ITEMS
-  .filter(p => p.status === "spike" || p.status === "warning")
-  .reduce((a, p) => a + Math.round((p.curr - p.m1) * p.qty), 0);
+// Net weekly cost impact of every price change in the tracker, in cents. The alerts tab, the
+// tracker header and the tracker rows all read from PRICE_ITEMS, so they always agree.
+const TOTAL_PRICE_IMPACT_CENTS = PRICE_ITEMS.reduce((a, p) => a + impactCents(p.curr, p.m1, p.qty), 0);
+const INVOICE_ALERTS = PRICE_ITEMS
+  .filter(p => p.curr > p.m1)
+  .map((p, i) => ({
+    id: i + 1, vendor: p.vendor, category: p.category, item: `${p.item} (${p.unit})`,
+    prev: p.m1, curr: p.curr, qty: p.qty, unit: p.unit,
+    impactCents: impactCents(p.curr, p.m1, p.qty),
+    pct: (changeTenths(p.curr, p.m1) / 10).toFixed(1),
+    severity: p.status === "spike" ? "critical" : p.status === "warning" ? "warning" : "info",
+  }));
 
 // ── Weekly Digest data ───────────────────────────────────────────────────────
-const DAILY_DIGEST = [
-  { date: "Mon Oct 7", emoji: "📊", prime: 53.8, food: 29.4, labor: 24.4, profit: 1240, note: "Solid start. Prime cost on target.", color: "#00d4a8", status: "healthy" },
-  { date: "Tue Oct 8", emoji: "✅", prime: 52.6, food: 28.8, labor: 23.8, profit: 1380, note: "Best Tuesday in 6 weeks. SPMH $312.", color: "#00d4a8", status: "healthy" },
-  { date: "Wed Oct 9", emoji: "⚠️", prime: 55.9, food: 28.0, labor: 27.9, profit: 1200, note: "Labor crept up — 3 staff ran 30 min late close.", color: "#f59e0b", status: "warning" },
-  { date: "Thu Oct 10", emoji: "✅", prime: 54.2, food: 28.1, labor: 26.1, profit: 1640, note: "Strong Thursday. Food cost under control.", color: "#00d4a8", status: "healthy" },
-  { date: "Fri Oct 11 🔥", emoji: "🔥", prime: 53.7, food: 28.0, labor: 25.7, profit: 3220, note: "Best night of week. $12,450 sales. Tight execution.", color: "#818cf8", status: "great" },
-  { date: "Sat Oct 12", emoji: "⚠️", prime: 59.8, food: 28.0, labor: 31.8, profit: 1140, note: "Overtime hit Sat shift. Labor $3,600 — $400 over budget.", color: "#f59e0b", status: "warning" },
-  { date: "Sun Oct 13", emoji: "🚨", prime: 70.4, food: 28.0, labor: 42.4, profit: -320, note: "Sunday: 2.4 hrs OT. SPMH $229. Under $285 target.", color: "#ef4444", status: "critical" },
-];
+const DIGEST_DATES = ["Mon Oct 7", "Tue Oct 8", "Wed Oct 9", "Thu Oct 10", "Fri Oct 11 🔥", "Sat Oct 12", "Sun Oct 13"];
+const DIGEST_LOOK = {
+  great:    { emoji: "🔥", color: "#818cf8" },
+  healthy:  { emoji: "✅", color: "#00d4a8" },
+  warning:  { emoji: "⚠️", color: "#f59e0b" },
+  critical: { emoji: "🚨", color: "#ef4444" },
+} as const;
+const DAILY_DIGEST = DAYS.map((d, i) => {
+  const overTarget = ((d.primeTenths - 580) / 10).toFixed(1);
+  const note =
+    d.status === "great"    ? `Best night of the week. ${fmt(d.sales)} in sales, prime cost ${fmtTenths(d.primeTenths)}.`
+    : d.status === "healthy" ? `Prime cost on target. SPMH $${d.spmh}.`
+    : d.status === "warning" ? `Prime cost ${overTarget} pts over the 58% target. Labor ${fmtTenths(d.laborTenths)} of sales.`
+    : `Labor ${fmtTenths(d.laborTenths)} of sales. SPMH $${d.spmh}, under the $${SPMH_TARGET} target.`;
+  return {
+    date: DIGEST_DATES[i], ...DIGEST_LOOK[d.status], status: d.status, note,
+    prime: d.primeTenths / 10, food: d.foodTenths / 10, labor: d.laborTenths / 10, profit: d.profit,
+  };
+});
 
 const WEEKLY_BLEEDS = [
   { rank: 1, area: "Sunday Labor Overtime", amount: 374, type: "Labor", detail: "2.4 hrs × 1.5× rate = $54 direct OT + $320 margin loss from inefficiency. Schedule 1 fewer server 4–7pm.", color: "#ef4444", icon: "👥" },
@@ -262,7 +263,7 @@ export default function SandboxPage() {
             {(() => {
               const today = WEEKLY_SALES[WEEKLY_SALES.length - 1]; // Sunday (latest day)
               const todayDigest = DAILY_DIGEST[DAILY_DIGEST.length - 1];
-              const infraDaily = Math.round(INFRA / 7);
+              const infraDaily = INFRA_DAILY;
               const todayProfit = today.sales - today.food - today.labor - infraDaily;
               const profitPct = (todayProfit / today.sales) * 100;
               const isProfitable = todayProfit >= 0;
@@ -336,7 +337,7 @@ export default function SandboxPage() {
                   <span className="text-lg mt-0.5">⚠️</span>
                   <div>
                     <div className="text-sm font-semibold text-red-400">Sunday Overtime Alert</div>
-                    <div className="text-xs text-gray-400 mt-0.5">2.4 hrs overtime logged on Sunday. Labor at ${fmt(WEEKLY_SALES[6].labor)} vs ${fmt(WEEKLY_SALES[0].labor)} Monday baseline. SPMH dropped to ${Math.round(WEEKLY_SALES[6].sales/(WEEKLY_SALES[6].labor/18))}/hr — below $285 target.</div>
+                    <div className="text-xs text-gray-400 mt-0.5">2.4 hrs overtime logged on Sunday. Labor at {fmt(WEEKLY_SALES[6].labor)} vs {fmt(WEEKLY_SALES[0].labor)} Monday baseline. SPMH dropped to ${DAYS[6].spmh}/hr — below the ${SPMH_TARGET} target.</div>
                   </div>
                 </div>
                 <div className="flex items-start gap-3 p-3 rounded-xl" style={{ background: "rgba(0,212,168,0.08)", border: "1px solid rgba(0,212,168,0.25)" }}>
@@ -513,7 +514,7 @@ export default function SandboxPage() {
                     </div>
                     <div className="text-center">
                       <div className="text-xs text-gray-500 mb-0.5">Weekly Impact</div>
-                      <div className="text-sm font-bold" style={{ color: colors.text }}>+{fmt(alert.impact)}</div>
+                      <div className="text-sm font-bold" style={{ color: colors.text }}>+{fmtCents(alert.impactCents)}</div>
                     </div>
                   </div>
                   <div className="mt-3 flex gap-2">
@@ -530,9 +531,9 @@ export default function SandboxPage() {
               );
             })}
             <div className="rounded-2xl p-4 text-center" style={{ background: "rgba(0,212,168,0.05)", border: "1px solid rgba(0,212,168,0.15)" }}>
-              <div className="text-sm text-gray-400 mb-2">Total weekly cost impact from price changes</div>
+              <div className="text-sm text-gray-400 mb-2">Net weekly cost impact from all price changes</div>
               <div className="text-3xl font-bold" style={{ color: "#ef4444", fontFamily: "var(--font-space)" }}>
-                +{fmt(INVOICE_ALERTS.reduce((a, i) => a + i.impact, 0))}
+                {TOTAL_PRICE_IMPACT_CENTS > 0 ? "+" : ""}{fmtCents(TOTAL_PRICE_IMPACT_CENTS)}
               </div>
               <div className="text-xs text-gray-500 mt-1">Detected automatically from scanned invoices</div>
             </div>
@@ -556,9 +557,9 @@ export default function SandboxPage() {
               <div className="rounded-2xl p-4" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
                 <div className="text-xs text-gray-400 uppercase tracking-wider mb-1">Avg SPMH</div>
                 <div className="text-2xl font-bold text-white" style={{ fontFamily: "var(--font-space)" }}>
-                  ${Math.round(TOTAL_SALES / (TOTAL_LABOR / 18))}
+                  ${salesPerLaborHour(TOTAL_SALES, TOTAL_LABOR, HOURLY_WAGE)}
                 </div>
-                <div className="text-xs text-gray-500 mt-0.5">Target: $285/hr</div>
+                <div className="text-xs text-gray-500 mt-0.5">Target: ${SPMH_TARGET}/hr</div>
               </div>
             </div>
 
@@ -576,7 +577,7 @@ export default function SandboxPage() {
               </ResponsiveContainer>
               <div className="flex gap-4 mt-2 text-xs text-gray-500">
                 <div className="flex items-center gap-1.5"><div className="w-4 h-0.5 bg-indigo-400 rounded" /> SPMH Actual</div>
-                <div className="flex items-center gap-1.5"><div className="w-4 h-0.5 border-t border-dashed border-teal-400" /> $285 Target</div>
+                <div className="flex items-center gap-1.5"><div className="w-4 h-0.5 border-t border-dashed border-teal-400" /> ${SPMH_TARGET} Target</div>
               </div>
             </div>
 
@@ -588,8 +589,8 @@ export default function SandboxPage() {
               <table className="w-full text-sm">
                 <tbody>
                   {WEEKLY_SALES.map((d, i) => {
-                    const spmh = Math.round(d.sales / (d.labor / 18));
-                    const pctLab = (d.labor / d.sales * 100);
+                    const spmh = DAYS[i].spmh;
+                    const pctLab = DAYS[i].laborTenths / 10;
                     const isSunday = d.day === "Sun";
                     return (
                       <tr key={i} className="border-t" style={{ borderColor: "rgba(255,255,255,0.04)", background: isSunday ? "rgba(239,68,68,0.04)" : undefined }}>
@@ -598,7 +599,7 @@ export default function SandboxPage() {
                         <td className="px-4 py-2.5 text-xs tabular-nums" style={{ color: pctLab > 36 ? "#ef4444" : "#9ca3af" }}>
                           {pctLab.toFixed(1)}%
                         </td>
-                        <td className="px-4 py-2.5 text-xs tabular-nums" style={{ color: spmh < 285 ? "#ef4444" : "#818cf8" }}>
+                        <td className="px-4 py-2.5 text-xs tabular-nums" style={{ color: spmh < SPMH_TARGET ? "#ef4444" : "#818cf8" }}>
                           ${spmh}/hr
                         </td>
                         <td className="px-4 py-2.5 text-xs" style={{ color: "#ef4444" }}>
@@ -633,9 +634,9 @@ export default function SandboxPage() {
                 <div className="text-xs text-gray-500 mt-0.5">opportunity to save</div>
               </div>
               <div className="rounded-2xl p-4" style={{ background: "rgba(239,68,68,0.07)", border: "1px solid rgba(239,68,68,0.2)" }}>
-                <div className="text-xs text-red-400 uppercase tracking-wider mb-1">Weekly Impact</div>
-                <div className="text-2xl font-bold text-red-400" style={{ fontFamily: "var(--font-space)" }}>+{fmt(TOTAL_PRICE_IMPACT)}</div>
-                <div className="text-xs text-gray-500 mt-0.5">extra cost vs last month</div>
+                <div className="text-xs text-red-400 uppercase tracking-wider mb-1">Net Weekly Impact</div>
+                <div className="text-2xl font-bold text-red-400" style={{ fontFamily: "var(--font-space)" }}>{TOTAL_PRICE_IMPACT_CENTS > 0 ? "+" : ""}{fmtCents(TOTAL_PRICE_IMPACT_CENTS)}</div>
+                <div className="text-xs text-gray-500 mt-0.5">all changes vs last month</div>
               </div>
             </div>
 
@@ -655,8 +656,8 @@ export default function SandboxPage() {
                   </thead>
                   <tbody>
                     {PRICE_ITEMS.map((p, i) => {
-                      const chgPct = ((p.curr - p.m1) / p.m1 * 100);
-                      const impact = Math.round((p.curr - p.m1) * p.qty);
+                      const chgPct = changeTenths(p.curr, p.m1) / 10;
+                      const impact = impactCents(p.curr, p.m1, p.qty);
                       const statusColor = p.status === "spike" ? "#ef4444" : p.status === "drop" ? "#00d4a8" : p.status === "warning" ? "#f59e0b" : "#6b7280";
                       const statusIcon = p.status === "spike" ? "▲" : p.status === "drop" ? "▼" : p.status === "warning" ? "▲" : "–";
                       const isSelected = selectedPrice === i;
@@ -684,7 +685,7 @@ export default function SandboxPage() {
                               {statusIcon} {Math.abs(chgPct).toFixed(1)}%
                             </td>
                             <td className="px-3 py-2.5 text-xs font-bold tabular-nums whitespace-nowrap" style={{ color: impact > 0 ? "#ef4444" : "#00d4a8" }}>
-                              {impact > 0 ? "+" : ""}{fmt(impact)}
+                              {impact > 0 ? "+" : ""}{fmtCents(impact)}
                             </td>
                           </tr>
                           {isSelected && (
@@ -753,7 +754,7 @@ export default function SandboxPage() {
                   <span className="text-lg flex-shrink-0 mt-0.5">{p.status === "spike" ? "🚨" : "💡"}</span>
                   <div>
                     <div className="text-sm font-semibold mb-0.5" style={{ color: p.status === "spike" ? "#ef4444" : "#00d4a8" }}>
-                      {p.item} — {p.status === "spike" ? `Up ${((p.curr - p.m1) / p.m1 * 100).toFixed(1)}%` : `Down ${((p.m1 - p.curr) / p.m1 * 100).toFixed(1)}% — opportunity`}
+                      {p.item} — {p.status === "spike" ? `Up ${(changeTenths(p.curr, p.m1) / 10).toFixed(1)}%` : `Down ${(-changeTenths(p.curr, p.m1) / 10).toFixed(1)}% — opportunity`}
                     </div>
                     <div className="text-xs text-gray-400 leading-relaxed">{p.recommendation}</div>
                   </div>
@@ -837,14 +838,14 @@ export default function SandboxPage() {
                 <div className="text-xs text-gray-400 mb-2">CashCall AI · Today, 6:00 AM</div>
                 <div className="text-sm text-white leading-relaxed font-mono" style={{ fontSize: 13 }}>
                   📊 <strong>Tampa Bay — Friday Oct 11</strong><br />
-                  💰 Sales: $12,450 ✅ (Target $8,500)<br />
-                  🍖 Food: $3,486 (28.0%) — On track<br />
-                  👥 Labor: $3,200 (25.7%) — On track<br />
-                  ⚡ Prime Cost: <strong style={{ color: "#00d4a8" }}>53.7%</strong> — ✅ Healthy<br />
-                  🏢 Infra: $1,371 (11.0%)<br />
-                  <span style={{ color: "#818cf8" }}>💵 Net Profit: $4,393 (35.3%)</span><br />
+                  💰 Sales: {fmt(DAYS[4].sales)} ✅ (Target $8,500)<br />
+                  🍖 Food: {fmt(DAYS[4].food)} ({fmtTenths(DAYS[4].foodTenths)}) — On track<br />
+                  👥 Labor: {fmt(DAYS[4].labor)} ({fmtTenths(DAYS[4].laborTenths)}) — On track<br />
+                  ⚡ Prime Cost: <strong style={{ color: "#00d4a8" }}>{fmtTenths(DAYS[4].primeTenths)}</strong> — ✅ Healthy<br />
+                  🏢 Infra: {fmt(DAYS[4].infra)} ({fmtTenths(DAYS[4].infraTenths)})<br />
+                  <span style={{ color: "#818cf8" }}>💵 Net Profit: {fmt(DAYS[4].profit)} ({fmtTenths(DAYS[4].profitTenths)})</span><br />
                   <br />
-                  <span style={{ color: "#ef4444" }}>⚠ Chicken breast up 18.3% from Sysco</span><br />
+                  <span style={{ color: "#ef4444" }}>⚠ Chicken breast up {(changeTenths(PRICE_ITEMS[0].curr, PRICE_ITEMS[0].m1) / 10).toFixed(1)}% from Sysco</span><br />
                   <span style={{ color: "#f59e0b" }}>💡 Best Friday since August — replicate staffing model</span>
                 </div>
               </div>
@@ -1016,9 +1017,9 @@ export default function SandboxPage() {
 
               {[
                 { label: "Gross Sales", value: TOTAL_SALES, pctOf: null, color: "#00d4a8", bold: true },
-                { label: "  Food Cost", value: TOTAL_FOOD, pctOf: TOTAL_SALES, color: FOOD_PCT > 30 ? "#ef4444" : "#f59e0b" },
-                { label: "  Labor Cost", value: TOTAL_LABOR, pctOf: TOTAL_SALES, color: LABOR_PCT > 30 ? "#ef4444" : "#f59e0b" },
-                { label: "Prime Cost", value: TOTAL_FOOD + TOTAL_LABOR, pctOf: TOTAL_SALES, color: PRIME_COST_PCT > 60 ? "#ef4444" : "#00d4a8", bold: true },
+                { label: "  Food Cost", value: TOTAL_FOOD, pctOf: TOTAL_SALES, pctText: fmtTenths(WEEK_PARTS.food), color: FOOD_PCT > 30 ? "#ef4444" : "#f59e0b" },
+                { label: "  Labor Cost", value: TOTAL_LABOR, pctOf: TOTAL_SALES, pctText: fmtTenths(WEEK_PARTS.labor), color: LABOR_PCT > 30 ? "#ef4444" : "#f59e0b" },
+                { label: "Prime Cost", value: TOTAL_FOOD + TOTAL_LABOR, pctOf: TOTAL_SALES, pctText: fmtTenths(WEEK_PARTS.prime), color: PRIME_COST_PCT > 60 ? "#ef4444" : "#00d4a8", bold: true },
                 { label: "  Infrastructure", value: INFRA, pctOf: TOTAL_SALES, color: "#94a3b8" },
                 { label: "Net Profit", value: NET_PROFIT, pctOf: TOTAL_SALES, color: "#818cf8", bold: true },
               ].map((row, i) => (
@@ -1028,7 +1029,7 @@ export default function SandboxPage() {
                   <div className="flex items-center gap-4">
                     {row.pctOf && (
                       <span className="text-xs tabular-nums" style={{ color: row.color + "cc" }}>
-                        {(row.value / row.pctOf * 100).toFixed(1)}%
+                        {"pctText" in row && row.pctText ? row.pctText : `${(row.value / row.pctOf * 100).toFixed(1)}%`}
                       </span>
                     )}
                     <span className="text-sm font-semibold tabular-nums" style={{ color: row.color, fontFamily: "var(--font-space)" }}>
